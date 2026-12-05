@@ -1,0 +1,2180 @@
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>House Walkthrough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout concept: full-bleed 3D view; floating plan-sheet style labels (mono caps like the drawing's room names) */
+:root{
+  --ink:#1c1e22; --muted:#666a72; --rule:rgba(28,30,34,.16); --accent:#ad5830; --accent-ink:#fff;
+  --panel:rgba(249,246,241,.92); --panel-solid:#f7f4ee; --map-line:#2b2d31; --shadow:0 6px 24px rgba(20,22,26,.18);
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --ink:#ecebe6; --muted:#a0a3aa; --rule:rgba(236,235,230,.2); --accent:#e8905d; --accent-ink:#1b1410;
+  --panel:rgba(27,28,32,.9); --panel-solid:#1d1e22; --map-line:#dcdad3; --shadow:0 6px 24px rgba(0,0,0,.4); color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --ink:#ecebe6; --muted:#a0a3aa; --rule:rgba(236,235,230,.2); --accent:#e8905d; --accent-ink:#1b1410;
+  --panel:rgba(27,28,32,.9); --panel-solid:#1d1e22; --map-line:#dcdad3; --shadow:0 6px 24px rgba(0,0,0,.4); color-scheme:dark; }
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:#cfe0ee;color:var(--ink);font:14px/1.4 var(--sans);overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+#app{position:fixed;inset:0;background:linear-gradient(#8fbae2 0%,#bdd7ee 45%,#dce8f0 100%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+body[data-mode="walk"] #gl{cursor:crosshair}
+.mono{font-family:var(--mono);letter-spacing:.08em;font-size:11px;text-transform:uppercase}
+.chip,.seg,.sel,#map,#btnLook,.hint{background:var(--panel);border:1px solid var(--rule);box-shadow:var(--shadow);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.tl{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:calc(100% - 32px)}
+.chip{padding:8px 14px 9px;border-radius:6px;min-width:150px}
+.chip .mono{display:block;color:var(--muted);font-size:10px}
+.chip b{font-weight:600;font-size:20px;letter-spacing:-.01em;display:block;line-height:1.2}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:inline-flex;border-radius:6px;padding:3px;gap:2px}
+.seg button{font:500 13px var(--sans);color:var(--ink);background:transparent;border:0;border-radius:4px;padding:7px 12px;cursor:pointer}
+.seg button:hover{background:var(--rule)}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sel{display:inline-flex;align-items:center;gap:8px;padding:3px 4px 3px 12px;border-radius:6px}
+.sel .mono{color:var(--muted);font-size:10px}
+.sel select{font:500 13px var(--sans);color:var(--ink);background:transparent;border:0;padding:6px 4px;max-width:160px;cursor:pointer}
+.sel select option,.sel select optgroup{color:#1c1e22;background:#f7f4ee}
+.tr{position:absolute;z-index:6;top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px))}
+.nav{position:absolute;left:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:calc(100% - 32px)}.nav .seg{flex-wrap:wrap}.roompick{align-items:center;padding:3px 3px 3px 10px;gap:8px}.roompick label{font:500 13px var(--sans);color:var(--ink)}.roompick select{font:500 13px var(--sans);color:var(--ink);background:transparent;border:0;padding:6px 4px;max-width:210px;cursor:pointer}.roominfo{font:13px/1.45 var(--sans);color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;max-width:300px;box-shadow:var(--shadow)}.roominfo b{font-weight:600}
+.navhint{font:12px var(--sans);color:var(--ink);opacity:.7;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:4px 8px;max-width:340px}
+.bc{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);max-width:calc(100% - 32px)}
+#map{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(260px,42vw);aspect-ratio:1.1;border-radius:6px;cursor:pointer;touch-action:none}
+.hint{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));padding:7px 12px;border-radius:6px;color:var(--muted);font-size:10px}
+#mapTog{position:absolute;right:calc(max(16px,env(safe-area-inset-right,0px)) + 6px);bottom:calc(16px + env(safe-area-inset-bottom,0px) + min(236px,38vw) + 6px);font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:4px 8px;cursor:pointer;box-shadow:var(--shadow)}
+.tr{display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:calc(100% - 32px)}
+#btnLook{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(58px + env(safe-area-inset-bottom,0px));font:500 12px var(--sans);color:var(--ink);padding:7px 12px;border-radius:6px;cursor:pointer}
+body.locked #btnLook{background:var(--accent);color:var(--accent-ink)}
+body.touch #btnLook,body.touch .hint{display:none}
+body:not([data-mode="walk"]) .walk-only,body[data-mode="walk"] .doll-only,body[data-mode="plan"] .doll-only,body[data-mode="plan"] .tl,body[data-mode="plan"] #intro{display:none}
+#stick{position:absolute;width:100px;height:100px;margin:-50px 0 0 -50px;border-radius:50%;border:2px solid var(--rule);background:var(--panel);pointer-events:none}
+#stick i{position:absolute;left:30px;top:30px;width:40px;height:40px;border-radius:50%;background:var(--accent);opacity:.9}
+#intro{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:flex-start;padding:max(16px,env(safe-area-inset-left,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));background:linear-gradient(0deg,rgba(15,17,20,.5),rgba(15,17,20,0) 60%)}
+.card{background:var(--panel-solid);border:1px solid var(--rule);border-radius:8px;box-shadow:var(--shadow);padding:22px 22px 20px;width:min(440px,100%)}
+.card h1{font:600 26px/1.15 var(--sans);letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.card p{margin:0 0 14px;color:var(--muted);max-width:52ch}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 18px;padding:12px 0;border-block:1px solid var(--rule)}
+.card dt{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.card dd{margin:0}
+.card .row{display:flex;gap:8px;flex-wrap:wrap}
+.card button{font:600 14px var(--sans);border-radius:6px;padding:10px 16px;cursor:pointer;border:1px solid var(--rule);background:transparent;color:var(--ink)}
+.card button.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+body.touch .kbd{display:none}
+#fatal{position:absolute;left:16px;right:16px;top:50%;transform:translateY(-50%);background:var(--panel-solid);border:1px solid var(--rule);padding:16px;border-radius:8px;z-index:5}
+
+/* ---- Plattegrond ---- */
+:root{--plan-bg:#f4f1ea;--plan-floor:#fffdf8;--plan-wall:#2a2c31;--dim:#8a3f1c;--plan-cut:#fffdf8}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--plan-bg:#16171a;--plan-floor:#202226;--plan-wall:#e6e3dc;--dim:#f0a577;--plan-cut:#202226} }
+:root[data-theme="dark"]{--plan-bg:#16171a;--plan-floor:#202226;--plan-wall:#e6e3dc;--dim:#f0a577;--plan-cut:#202226}
+#plan{position:absolute;inset:0;z-index:3;display:flex;background:var(--plan-bg);color:var(--ink);user-select:none;-webkit-user-select:none}
+#planSide{width:340px;flex:none;overflow:auto;background:var(--panel-solid);border-right:1px solid var(--rule);padding:14px 14px 20px;display:flex;flex-direction:column;gap:12px}
+#planSide .ps-head .mono{color:var(--muted);font-size:10px;display:block}
+#planSide .ps-head b{font:600 19px/1.2 var(--sans);letter-spacing:-.01em;display:block}
+#planSide .seg{box-shadow:none;background:transparent;align-self:flex-start}
+.pl-opts{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:13px}
+.pl-opts label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.pl-opts input{accent-color:var(--accent)}
+.pl-meas{display:flex;flex-direction:column;gap:6px;border-block:1px solid var(--rule);padding:10px 0}
+#plMeasure{font:600 13px var(--sans);align-self:flex-start;border:1px solid var(--rule);background:transparent;color:var(--ink);border-radius:6px;padding:7px 14px;cursor:pointer}
+#plMeasure.on{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+#plMeasOut{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+#plMeasOut .big{font:600 24px var(--sans);color:var(--ink)}
+#plList table,#plInfo table{width:100%;border-collapse:collapse;font-size:12.5px}
+#plList th{font:500 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:2px 4px 4px;font-weight:500}
+#plList td{padding:5px 4px;border-top:1px solid var(--rule)}
+#plList tbody tr{cursor:pointer}#plList tbody tr:hover,#plList tbody tr.on{background:var(--rule)}
+#plList tr.tot td{font-weight:600;border-top:2px solid var(--rule);cursor:default}#plList td.grp{font:500 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:14px;border-top:0}
+.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{font-size:11.5px;color:var(--muted);margin:8px 0 0}
+#planView{position:relative;flex:1;min-width:0;overflow:hidden;touch-action:none;cursor:grab}
+#planView.meas{cursor:crosshair}
+#planSvg{display:block;width:100%;height:100%;font-family:var(--mono)}
+.pl-zoom{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px}
+.pl-zoom button,#plToggle{font:600 16px var(--sans);width:38px;height:38px;border-radius:6px;border:1px solid var(--rule);background:var(--panel-solid);color:var(--ink);cursor:pointer;box-shadow:var(--shadow)}
+#plToggle{display:none;position:absolute;left:12px;top:12px;width:auto;padding:0 12px;font-size:13px;z-index:2}
+#plInfo{position:absolute;left:12px;bottom:12px;max-width:300px;background:var(--panel-solid);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;box-shadow:var(--shadow);font-size:13px}
+#plInfo b{font-size:15px;display:block}#plInfo .m{display:block;color:var(--muted);margin-bottom:4px}
+#plInfo td{padding:2px 0;border-top:1px solid var(--rule)}#plInfo td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.pl-floor{fill:var(--plan-floor)}.pl-floor.sel{fill:color-mix(in srgb,var(--accent) 14%,var(--plan-floor))}
+.pl-wall{fill:var(--plan-wall)}.pl-dorm{fill:none;stroke:var(--plan-wall);stroke-width:1.4;stroke-dasharray:5 3}
+.pl-cut{fill:var(--plan-cut)}.pl-jamb{stroke:var(--plan-wall);stroke-width:1.2}.pl-glass{stroke:var(--plan-wall);stroke-width:.9}
+.pl-virt{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3}
+.pl-hole{fill:url(#hatch);stroke:var(--muted);stroke-width:1}.pl-hl{stroke:var(--muted);stroke-width:1;opacity:.55}
+.pl-ghost{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:6 4}
+.pl-stair{fill:none;stroke:var(--plan-wall);stroke-width:1.2}.pl-step{stroke:var(--plan-wall);stroke-width:.8}.pl-arrow{fill:none;stroke:var(--plan-wall);stroke-width:1.3}
+.pl-roof{fill:none;stroke:var(--accent);stroke-width:1.3;stroke-dasharray:8 4}
+.pl-grid{stroke:var(--rule);stroke-width:.6}
+.pl-name{font:600 11.5px var(--sans);text-anchor:middle;fill:var(--ink);paint-order:stroke;stroke:var(--plan-floor);stroke-width:3px}
+.pl-area{font:500 11px var(--mono);text-anchor:middle;fill:var(--muted);paint-order:stroke;stroke:var(--plan-floor);stroke-width:3px}
+.pl-dim{font:500 11px var(--mono);text-anchor:middle;dominant-baseline:central;fill:var(--dim);paint-order:stroke;stroke:var(--plan-floor);stroke-width:3px}
+.pl-op{font:500 9.5px var(--mono);text-anchor:middle;dominant-baseline:central;fill:var(--muted);paint-order:stroke;stroke:var(--plan-bg);stroke-width:2.5px}
+.pl-cap{font:500 10px var(--mono);text-anchor:middle;fill:var(--muted);paint-order:stroke;stroke:var(--plan-floor);stroke-width:3px}.pl-start{text-anchor:start;fill:var(--accent)}
+.pl-od{fill:none;stroke:var(--muted);stroke-width:1}.pl-od-t{font:500 11px var(--mono);text-anchor:middle;fill:var(--ink)}
+.pl-snap{fill:none;stroke:var(--accent);stroke-width:2}.pl-snap.free{stroke:var(--muted);stroke-dasharray:2 2}
+.pl-pt{fill:var(--accent)}.pl-mline{stroke:var(--accent);stroke-width:2}.pl-mt{font:600 14px var(--sans);text-anchor:middle;fill:var(--accent);paint-order:stroke;stroke:var(--plan-bg);stroke-width:4px}
+@media (max-width:760px){#plan{flex-direction:column-reverse}#planSide{width:auto;max-height:46vh;border-right:0;border-top:1px solid var(--rule)}#plan.collapsed #planSide{display:none}#plToggle{display:block}#plInfo{bottom:auto;top:56px}}
+@media (max-width:640px){
+  .chip b{font-size:17px}.chip{min-width:0}
+  .seg button{padding:7px 10px}
+  #map{width:44vw}
+  .sel select{max-width:110px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+
+<div id="app">
+  <canvas id="gl" aria-label="3D walkthrough of the house"></canvas>
+
+  <div class="tl">
+    <div class="chip"><span class="mono" id="lv">Dollhouse</span><b id="roomName">Overview</b></div>
+    <div class="tools walk-only">
+      <div class="seg" id="floorSeg" role="group" aria-label="Go to floor"><button id="btnG">Ground</button><button id="btnU">Upstairs</button><button id="btnO">Outside</button></div>
+      <label class="sel"><span class="mono">Go to</span><select id="goto" aria-label="Jump to a room"><option value="">Room…</option></select></label>
+    </div>
+  </div>
+
+  <div class="tr"><div class="seg" id="finishSeg" role="group" aria-label="Floors and finish"><button data-f="listing" class="on" title="As in the listing photos">As photographed</button><button data-f="reno" title="PVC visgraat in verschillende kleuren">Verbouwing: PVC visgraat</button></div><div class="seg" id="plotSeg" role="group" aria-label="Variant"><button data-pl="1" title="Het huis zoals het nu is">Huidig</button><button data-pl="2" class="on" title="Met lange dakkapel aan de zuidkant">Plot 2.0</button></div>
+  <div class="seg" id="modeSeg" role="group" aria-label="Mode"><button data-m="walk">Walk</button><button data-m="doll" class="on">Dollhouse</button><button data-m="plan" title="Lege plattegrond met alle maten">Plattegrond</button></div></div>
+  <div class="bc doll-only"><div class="seg" id="viewSeg" role="group" aria-label="What to show"><button data-v="whole" class="on">Whole house</button><button data-v="upper">Upstairs</button><button data-v="ground">Ground floor</button><button data-v="plot">Whole plot</button></div></div>
+  <div class="nav doll-only" id="nav" aria-label="Camera"><div class="seg" id="presetSeg"><button data-p="over">Overzicht</button><button data-p="living">Woonkamer</button><button data-p="stair">Trap &amp; WC</button><button data-p="dorm">Dakkapel</button><button data-p="top">Bovenaanzicht</button></div><div class="seg"><button data-n="rl" title="Draai links (Q)">⟲</button><button data-n="rr" title="Draai rechts (E)">⟳</button><button data-n="in" title="Inzoomen (+)">＋</button><button data-n="out" title="Uitzoomen (−)">－</button><button data-n="up" title="Hoger (R)">▲</button><button data-n="dn" title="Lager (F)">▼</button><button data-n="reset" title="Terug naar begin (Home)">⌂</button></div><div class="seg roompick"><label for="roomSel">Kamer</label><select id="roomSel" aria-label="Kies een kamer"></select></div><div class="roominfo" id="roomInfo" hidden></div><div class="navhint">Slepen = draaien · rechts-slepen / twee vingers = verschuiven · scrollen = zoomen · WASD = verschuiven</div></div>
+
+  <canvas id="map" class="walk-only" width="440" height="400" aria-label="Floor plan map. Tap to move there."></canvas>
+  <button id="mapTog" class="walk-only" aria-label="Switch map between house and whole plot">Plot</button>
+  <div class="hint walk-only mono">WASD / arrows move · drag to look · Shift run · Q E turn</div>
+  <button id="btnLook" class="walk-only">Mouse look</button>
+  <div id="stick" hidden><i id="knob"></i></div>
+
+  <div id="plan" hidden>
+    <aside id="planSide" aria-label="Plattegrond instellingen en ruimtes">
+      <div class="ps-head"><span class="mono">Plattegrond · leeg</span><b>Maten van muur tot muur</b></div>
+      <div class="seg" id="plLevel" role="group" aria-label="Verdieping"><button data-l="0" class="on">Begane grond</button><button data-l="1">Verdieping</button></div>
+      <div class="pl-opts">
+        <label><input type="checkbox" id="o_dims" checked>Kamermaten</label>
+        <label><input type="checkbox" id="o_open" checked>Deuren en ramen</label>
+        <label><input type="checkbox" id="o_names" checked>Namen en m²</label>
+        <label><input type="checkbox" id="o_grid">Raster 1 m</label>
+        <label class="pl-up" hidden><input type="checkbox" id="o_roof" checked>Dakhelling 1,50 m</label>
+      </div>
+      <div class="pl-meas"><button id="plMeasure" aria-pressed="false">Meten</button><div id="plMeasOut"></div></div>
+      <div id="plList"></div>
+      <p class="note">Maten zijn netto, van de binnenkant van de muur tot de binnenkant van de muur, zoals in het model. Het model is gemaakt van de Zibber-plattegrond en foto's, niet ingemeten: reken met ongeveer 5 tot 10 cm afwijking en meet de belangrijkste maten na voordat je iets bestelt of laat maken.</p>
+    </aside>
+    <div id="planView">
+      <button id="plToggle">Lijst</button>
+      <svg id="planSvg" role="img" aria-label="Plattegrond met maten"></svg>
+      <div id="plInfo" hidden></div>
+      <div class="pl-zoom"><button id="plIn" aria-label="Inzoomen">+</button><button id="plOut" aria-label="Uitzoomen">−</button><button id="plFit" aria-label="Alles in beeld">⤢</button></div>
+    </div>
+  </div>
+  <div id="intro">
+    <div class="card">
+      <h1>House walkthrough</h1>
+      <p>The whole plot: ground floor with the annex, the first floor with the vide and five bedrooms, plus the garden, terrace, sheds and the kas. Every room has placeholder furniture.</p>
+      <dl>
+        <dt>Move</dt><dd>W A S D or arrow keys, or the left thumb on a touch screen</dd>
+        <dt>Look</dt><dd>Drag the view, or right thumb on touch</dd>
+        <dt>Stairs</dt><dd>Walk into them. Two staircases connect the floors.</dd>
+        <dt>Map</dt><dd>Tap the plan, bottom right, to jump there</dd>
+      </dl>
+      <div class="row"><button class="primary" id="goWalk">Walk in</button><button id="goDoll">Dollhouse view</button></div>
+    </div>
+  </div>
+  <div id="fatal" hidden></div>
+</div>
+
+<script>
+'use strict';
+/* ================= math ================= */
+const mat = {
+  ident() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); },
+  mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k*4+r] * b[c*4+k]; o[c*4+r] = s; } return o; },
+  trans(x, y, z) { const m = mat.ident(); m[12] = x; m[13] = y; m[14] = z; return m; },
+  rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); },
+  rotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); },
+  rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]); },
+  persp(f, asp, n, fa) { const t = 1 / Math.tan(f / 2), m = new Float32Array(16); m[0] = t / asp; m[5] = t; m[10] = (fa + n) / (n - fa); m[11] = -1; m[14] = 2 * fa * n / (n - fa); return m; },
+  lookAt(e, c, u) {
+    let zx = e[0]-c[0], zy = e[1]-c[1], zz = e[2]-c[2]; let l = Math.hypot(zx,zy,zz); zx/=l; zy/=l; zz/=l;
+    let xx = u[1]*zz-u[2]*zy, xy = u[2]*zx-u[0]*zz, xz = u[0]*zy-u[1]*zx; l = Math.hypot(xx,xy,xz); xx/=l; xy/=l; xz/=l;
+    const yx = zy*xz-zz*xy, yy = zz*xx-zx*xz, yz = zx*xy-zy*xx;
+    return new Float32Array([xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0, -(xx*e[0]+xy*e[1]+xz*e[2]), -(yx*e[0]+yy*e[1]+yz*e[2]), -(zx*e[0]+zy*e[1]+zz*e[2]), 1]);
+  }
+};
+const tp = (m, p) => [m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12], m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13], m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];
+const tn = (m, n) => { const x = m[0]*n[0]+m[4]*n[1]+m[8]*n[2], y = m[1]*n[0]+m[5]*n[1]+m[9]*n[2], z = m[2]*n[0]+m[6]*n[1]+m[10]*n[2]; const l = Math.hypot(x,y,z) || 1; return [x/l, y/l, z/l]; };
+const hexc = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
+const sh = (c, f) => [c[0]*f, c[1]*f, c[2]*f];
+const mixc = (a, b, t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t];
+
+/* ================= batches ================= */
+const TEXDEF = {
+  white: {}, wood: { scale: 0.96, rot: Math.PI / 4 }, tile: { scale: 1.2 }, roof: { scale: 1.5 },
+  grass: { scale: 8 }, conc: { scale: 2.5 }, stone: { scale: 1.8 },
+  marble: { scale: 1.6 }, limestone: { scale: 1.2 }, tilediag: { scale: 1.6, rot: Math.PI / 4 }, tileY: { scale: 1.6, rot: Math.PI / 4 }, terrazzo: { scale: 2 }, carpetG: { scale: 2 }, carpetB: { scale: 2 }, carpetN: { scale: 2 }, micro: { scale: 3 }, ceil: { scale: 1.6 }, coffer: { scale: 2 },
+  gravel: { scale: 3 }, bark: { scale: 3 }, timber: { scale: 1.2 }, timberG: { scale: 1.2, rot: Math.PI / 2 }, deck: { scale: 1.6, rot: Math.PI / 2 }, hedge: { scale: 1.6 },
+  hbLight: { scale: 0.96, rot: Math.PI / 4 }, hbGreige: { scale: 0.96, rot: Math.PI / 4 }, hbMix: { scale: 0.96, rot: Math.PI / 4 }, hbTwoGang: { scale: 0.96, rot: Math.PI / 4 }, hbTwoHal: { scale: 0.96, rot: Math.PI / 4 }, hbGrey: { scale: 0.96, rot: Math.PI / 4 }, hbTwoGrey: { scale: 0.96, rot: Math.PI / 4 },
+  cement: { scale: 1.1 }, checker: { scale: 1.2 }, terra: { scale: 1.5 }, mosaic: { scale: 1.1 }, oakplank: { scale: 1.1, rot: Math.PI / 2 }, carpetW: { scale: 2 }, slate: { scale: 1.3 },
+  glass: { trans: true, alpha: 0.26 }, blob: { trans: true, alpha: 1 }
+};
+const BATCH = {};
+let LAYER = 'ground', M = mat.ident(), CAP = null;
+const STK = [];
+function batch(layer, tex) { const k = layer + '|' + tex; return BATCH[k] || (BATCH[k] = { layer, tex, d: [], n: 0, def: TEXDEF[tex] || {} }); }
+function push(x, y, z, ry, rx, rz) { STK.push(M); M = mat.mul(M, mat.mul(mat.trans(x, y, z), mat.mul(mat.rotY(ry || 0), mat.mul(mat.rotX(rx || 0), mat.rotZ(rz || 0))))); }
+function pop() { M = STK.pop(); }
+function beginCap() { CAP = { x0: 1e9, y0: 1e9, z0: 1e9, x1: -1e9, y1: -1e9, z1: -1e9 }; }
+function endCap() { const c = CAP; CAP = null; return c; }
+function uvFor(p, n, def) {
+  if (!def.scale) return [0, 0];
+  let u, v;
+  if (Math.abs(n[1]) > 0.5) { u = p[0]; v = p[2]; } else if (Math.abs(n[0]) > Math.abs(n[2])) { u = p[2]; v = p[1]; } else { u = p[0]; v = p[1]; }
+  if (def.rot) { const c = Math.cos(def.rot), s = Math.sin(def.rot); const uu = u*c - v*s; v = u*s + v*c; u = uu; }
+  return [u / def.scale, v / def.scale];
+}
+function emitPoly(layer, tex, P, N, cols, cull, uvs) {
+  const b = batch(layer, tex), n = P.length, nn = tn(M, N);
+  const wp = P.map(p => tp(M, p));
+  const cl = typeof cols[0] === 'number' ? P.map(() => cols) : cols;
+  if (CAP) for (const p of wp) { if (p[0] < CAP.x0) CAP.x0 = p[0]; if (p[0] > CAP.x1) CAP.x1 = p[0]; if (p[1] < CAP.y0) CAP.y0 = p[1]; if (p[1] > CAP.y1) CAP.y1 = p[1]; if (p[2] < CAP.z0) CAP.z0 = p[2]; if (p[2] > CAP.z1) CAP.z1 = p[2]; }
+  for (let i = 1; i < n - 1; i++) for (const j of [0, i, i + 1]) {
+    const p = wp[j], c = cl[j], uv = uvs ? uvs[j] : uvFor(p, nn, b.def);
+    b.d.push(p[0], p[1], p[2], nn[0], nn[1], nn[2], c[0], c[1], c[2], uv[0], uv[1], cull); b.n++;
+  }
+}
+const Q = (P, N, cols, o) => emitPoly((o && o.layer) || LAYER, (o && o.tex) || 'white', P, N, cols, (o && o.cull) || 0, o && o.uvs);
+
+/* ================= primitives ================= */
+function box(cx, y0, cz, sx, sy, sz, col, o = {}) {
+  const x0 = cx - sx/2, x1 = cx + sx/2, z0 = cz - sz/2, z1 = cz + sz/2, y1 = y0 + sy;
+  const ao = o.ao === undefined ? 0.86 : o.ao, cB = sh(col, ao), cT = col;
+  const sides = o.sides === undefined ? 15 : o.sides;
+  if (sides & 1) Q([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]], [0,0,1], [cB,cB,cT,cT], o);
+  if (sides & 2) Q([[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]], [0,0,-1], [cB,cB,cT,cT], o);
+  if (sides & 4) Q([[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]], [1,0,0], [cB,cB,cT,cT], o);
+  if (sides & 8) Q([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]], [-1,0,0], [cB,cB,cT,cT], o);
+  Q([[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0]], [0,1,0], [cT,cT,cT,cT], o);
+  if (o.bottom) Q([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]], [0,-1,0], [cB,cB,cB,cB], o);
+}
+function boxAB(x0, y0, z0, x1, y1, z1, col, o) { box((x0+x1)/2, y0, (z0+z1)/2, x1-x0, y1-y0, z1-z0, col, o); }
+function cyl(cx, y0, cz, r, h, col, seg = 10, o = {}) {
+  const r2 = o.r2 === undefined ? r : o.r2, ao = o.ao === undefined ? 0.88 : o.ao, cB = sh(col, ao);
+  const sl = (r - r2) / (h || 1);
+  for (let i = 0; i < seg; i++) {
+    const a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const n0 = tnorm([c0, sl, s0]), n1 = tnorm([c1, sl, s1]);
+    emitSmooth([[cx + c0*r, y0, cz + s0*r], [cx + c1*r, y0, cz + s1*r], [cx + c1*r2, y0 + h, cz + s1*r2], [cx + c0*r2, y0 + h, cz + s0*r2]], [n0, n1, n1, n0], [cB, cB, col, col], o);
+  }
+  if (r2 > 0.001) { const P = [], cc = []; for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2; P.push([cx + Math.cos(a)*r2, y0 + h, cz + Math.sin(a)*r2]); cc.push(col); } Q(P.reverse(), [0,1,0], cc, o); }
+  if (o.bottom) { const P = [], cc = []; for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2; P.push([cx + Math.cos(a)*r, y0, cz + Math.sin(a)*r]); cc.push(cB); } Q(P, [0,-1,0], cc, o); }
+}
+const tnorm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; };
+function emitSmooth(P, Ns, cols, o = {}) {
+  const b = batch(o.layer || LAYER, o.tex || 'white'), wp = P.map(p => tp(M, p)), cull = o.cull || 0;
+  if (CAP) for (const p of wp) { if (p[0] < CAP.x0) CAP.x0 = p[0]; if (p[0] > CAP.x1) CAP.x1 = p[0]; if (p[1] < CAP.y0) CAP.y0 = p[1]; if (p[1] > CAP.y1) CAP.y1 = p[1]; if (p[2] < CAP.z0) CAP.z0 = p[2]; if (p[2] > CAP.z1) CAP.z1 = p[2]; }
+  const nw = Ns.map(n => tn(M, n));
+  for (let i = 1; i < P.length - 1; i++) for (const j of [0, i, i + 1]) {
+    const p = wp[j], n = nw[j], c = cols[j], uv = uvFor(p, n, b.def);
+    b.d.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], uv[0], uv[1], cull); b.n++;
+  }
+}
+function ball(cx, cy, cz, r, col, seg = 8, o = {}) {
+  const rings = Math.max(3, seg >> 1), v = (i, j) => { const th = i / rings * Math.PI, ph = j / seg * Math.PI * 2; return [Math.cos(ph)*Math.sin(th), Math.cos(th), Math.sin(ph)*Math.sin(th)]; };
+  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
+    const a = v(i, j), b = v(i, j + 1), c = v(i + 1, j + 1), d = v(i + 1, j);
+    const P = [a, b, c, d].map(n => [cx + n[0]*r, cy + n[1]*r*(o.sy || 1), cz + n[2]*r]);
+    const cc = [a, b, c, d].map(n => sh(col, 0.78 + 0.22 * (n[1] * 0.5 + 0.5)));
+    emitSmooth(P, [a, b, c, d], cc, o);
+  }
+}
+function quadXZ(x0, z0, x1, z1, y, col, o = {}) { // horizontal quad, normal up (or down with o.down)
+  if (o.down) Q([[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]], [0,-1,0], [col,col,col,col], o);
+  else Q([[x0,y,z1],[x1,y,z1],[x1,y,z0],[x0,y,z0]], [0,1,0], [col,col,col,col], o);
+}
+function blob(cx, cz, w, d, y, a) { // soft contact shadow
+  const c = [0, 0, 0], uvs = [[0,0],[1,0],[1,1],[0,1]];
+  const P = [[cx-w/2,y,cz+d/2],[cx+w/2,y,cz+d/2],[cx+w/2,y,cz-d/2],[cx-w/2,y,cz-d/2]];
+  const save = M; M = mat.ident();
+  emitPoly(LAYER, 'blob', P, [0,1,0], [c,c,c,c], 2, uvs);
+  M = save;
+}
+
+'use strict';
+/* ================= procedural textures ================= */
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function rnd(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+function texHerringbone(o = {}) {   /* PVC herringbone; o.pal(v, long, r) -> [r,g,b], o.gap = joint colour */
+  const w = 32, c = mkCanvas(256, 256), g = c.getContext('2d'), r = rnd(o.seed || 7), pal = o.pal || ((v) => [104 + v * 30, 60 + v * 18, 36 + v * 12]);
+  g.fillStyle = o.gap || '#2a1a10'; g.fillRect(0, 0, 256, 256);
+  const plank = (x, y, pw, ph) => {
+    const v = r(), long = pw > ph, base = pal(v, long, r);
+    g.fillStyle = `rgb(${base[0]|0},${base[1]|0},${base[2]|0})`;
+    g.fillRect(x * w + 1, y * w + 1, pw * w - 2, ph * w - 2);
+    g.strokeStyle = `rgba(20,12,8,${0.25 + r() * 0.2})`; g.lineWidth = 1;
+    for (let i = 0; i < 3; i++) {
+      g.beginPath();
+      if (long) { const yy = y * w + 4 + r() * (ph * w - 8); g.moveTo(x * w + 3, yy); g.lineTo(x * w + pw * w - 3, yy + (r() - .5) * 2); }
+      else { const xx = x * w + 4 + r() * (pw * w - 8); g.moveTo(xx, y * w + 3); g.lineTo(xx + (r() - .5) * 2, y * w + ph * w - 3); }
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(255,235,210,0.05)';
+    if (long) g.fillRect(x * w + 1, y * w + 1, pw * w - 2, 3); else g.fillRect(x * w + 1, y * w + 1, 3, ph * w - 2);
+  };
+  for (let cc = -6; cc <= 6; cc++) for (let k = -26; k <= 34; k++) {
+    plank(k - 4 * cc, k + 4 * cc, 4, 1);
+    plank(k + 4 - 4 * cc, k - 3 + 4 * cc, 1, 4);
+  }
+  return c;
+}
+const HB = {   /* PVC herringbone colourways for the renovation floor mix */
+  hbLight: { seed: 11, gap: '#6b5a44', pal: v => [196 + v * 26, 160 + v * 22, 112 + v * 18] },
+  hbGreige: { seed: 12, gap: '#5a5044', pal: v => [172 + v * 22, 156 + v * 20, 134 + v * 16] },
+  hbMix: { seed: 13, gap: '#3a2c20', pal: (v, l, r) => { const T = [[214, 184, 138], [172, 130, 90], [130, 98, 72], [192, 184, 172], [96, 66, 48]], t = T[Math.min(4, (v * 5) | 0)], d = (r() - 0.5) * 12; return [t[0] + d, t[1] + d, t[2] + d]; } },
+  hbTwoGang: { seed: 14, gap: '#1c130c', pal: (v, l) => l ? [66 + v * 12, 41 + v * 8, 28 + v * 6] : [112 + v * 18, 74 + v * 12, 48 + v * 8] },
+  hbTwoHal: { seed: 15, gap: '#16161a', pal: (v, l) => l ? [72 + v * 10, 56 + v * 8, 44 + v * 8] : [178 + v * 18, 142 + v * 14, 100 + v * 12] },
+  hbGrey: { seed: 16, gap: '#4a4a4c', pal: v => [126 + v * 24, 128 + v * 22, 126 + v * 20] },
+  hbTwoGrey: { seed: 17, gap: '#3a3a3c', pal: (v, l) => l ? [92 + v * 10, 94 + v * 10, 98 + v * 10] : [172 + v * 12, 172 + v * 12, 168 + v * 12] },
+};
+function texTile(base, grout, n = 2, seed = 3) {
+  const S = 512, c = mkCanvas(S, S), g = c.getContext('2d'), r = rnd(seed), t = S / n;
+  g.fillStyle = grout; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const v = (r() - .5) * 14;
+    g.fillStyle = `rgb(${base[0] + v|0},${base[1] + v|0},${base[2] + v|0})`;
+    g.fillRect(i * t + 3, j * t + 3, t - 6, t - 6);
+    g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(i * t + 3, j * t + 3, t - 6, 5);
+  }
+  for (let i = 0; i < 1800; i++) { g.fillStyle = `rgba(${r() < .5 ? '255,255,255' : '0,0,0'},0.03)`; g.fillRect(r() * S, r() * S, 2 + r() * 4, 1 + r() * 2); }
+  return c;
+}
+function texNoise(base, amp, seed, blades) {
+  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), r = rnd(seed);
+  g.fillStyle = `rgb(${base[0]},${base[1]},${base[2]})`; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 5000; i++) { const v = (r() - .5) * amp; g.fillStyle = `rgb(${base[0] + v|0},${base[1] + v * (blades ? 1.2 : 1)|0},${base[2] + v|0})`; g.fillRect(r() * S, r() * S, blades ? 2 : 3, blades ? 4 : 3); }
+  return c;
+}
+function texRoof() {
+  const c = mkCanvas(256, 256), g = c.getContext('2d'), r = rnd(11), rows = 10, rh = 256 / rows, tw = 32;
+  g.fillStyle = '#2a2b30'; g.fillRect(0, 0, 256, 256);
+  for (let j = 0; j < rows; j++) for (let i = -1; i < 8; i++) {
+    const x = i * tw + (j % 2 ? tw / 2 : 0), v = r() * 14;
+    g.fillStyle = `rgb(${62 + v|0},${58 + v|0},${60 + v|0})`; g.fillRect(x + 1, j * rh, tw - 2, rh - 1);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + 1, j * rh + rh - 5, tw - 2, 5);
+    g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 1, j * rh, tw - 2, 3);
+  }
+  return c;
+}
+function texBlob() {
+  const c = mkCanvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+  gr.addColorStop(0, 'rgba(0,0,0,0.42)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+}
+function texPlanks(base, seed, n = 8, gap = 'rgba(0,0,0,0.45)') {
+  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), r = rnd(seed), w = S / n;
+  for (let i = 0; i < n; i++) {
+    const v = (r() - 0.5) * 26; g.fillStyle = `rgb(${base[0] + v|0},${base[1] + v|0},${base[2] + v|0})`; g.fillRect(i * w, 0, w, S);
+    for (let k = 0; k < 9; k++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${0.04 + r() * 0.07})`; g.fillRect(i * w + r() * w, 0, 1 + r() * 1.5, S); }
+    if (r() < 0.6) { const ky = r() * S, kx = i * w + w * (0.3 + r() * 0.4); g.fillStyle = 'rgba(40,25,15,0.35)'; g.beginPath(); g.ellipse(kx, ky, 3, 6, 0, 0, 6.283); g.fill(); }
+    g.fillStyle = gap; g.fillRect(i * w, 0, 2, S);
+  }
+  return c;
+}
+function texCement() {   /* encaustic cement tiles: navy quarter circles, terracotta star, cream ground */
+  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), r = rnd(55), n = 2, w = S / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = i * w, y = j * w; g.fillStyle = '#e9e1cf'; g.fillRect(x, y, w, w);
+    g.fillStyle = '#2f4a63'; for (const [cx, cy] of [[x, y], [x + w, y], [x, y + w], [x + w, y + w]]) { g.beginPath(); g.arc(cx, cy, w * 0.5, 0, 6.283); g.fill(); }
+    g.fillStyle = '#b8643f'; g.beginPath(); g.moveTo(x + w / 2, y + w * 0.18); g.lineTo(x + w * 0.82, y + w / 2); g.lineTo(x + w / 2, y + w * 0.82); g.lineTo(x + w * 0.18, y + w / 2); g.closePath(); g.fill();
+    g.fillStyle = '#e9e1cf'; g.beginPath(); g.arc(x + w / 2, y + w / 2, w * 0.09, 0, 6.283); g.fill();
+  }
+  for (let i = 0; i < 2200; i++) { g.fillStyle = `rgba(${r() < .5 ? '60,50,40' : '255,255,255'},${0.04 + r() * 0.06})`; g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2); }
+  g.strokeStyle = 'rgba(70,60,50,0.55)'; g.lineWidth = 2; for (let i = 0; i < n; i++) { g.beginPath(); g.moveTo(i * w, 0); g.lineTo(i * w, S); g.moveTo(0, i * w); g.lineTo(S, i * w); g.stroke(); }
+  return c;
+}
+function texChecker(n, c1, c2, grout) {
+  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), r = rnd(77), w = S / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = (r() - 0.5) * 8, b = (i + j) & 1 ? c1 : c2; g.fillStyle = `rgb(${b[0] + v|0},${b[1] + v|0},${b[2] + v|0})`; g.fillRect(i * w, j * w, w, w); }
+  for (let i = 0; i < 1800; i++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${0.04 + r() * 0.05})`; g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2); }
+  g.fillStyle = grout; for (let i = 0; i < n; i++) { g.fillRect(i * w, 0, 1.5, S); g.fillRect(0, i * w, S, 1.5); }
+  return c;
+}
+function texDiamond() {
+  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), im = g.createImageData(S, S), r = rnd(12), vv = [0, 1, 2, 3].map(() => (r() - 0.5) * 22);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = (x + y) / 128, v = (x - y) / 128, iu = Math.floor(u), iv = Math.floor(v), fu = u - iu, fv = v - iv;
+    const e = Math.min(fu, 1 - fu, fv, 1 - fv) * 128, k = ((iu & 1) << 1) | (iv & 1), n = (r() - 0.5) * 6;
+    let R = 205 + vv[k] + n, G = 152 + vv[k] * 0.9 + n, B = 130 + vv[k] * 0.8 + n;
+    if (e < 2.2) { R = 118; G = 82; B = 62; } else if (e > 12 && e < 14.5 && ((iu + iv) & 1) === 0) { R = 150; G = 104; B = 78; } else if (e > 5 && e < 8) { R += 14; G += 14; B += 12; }
+    const i = (y * S + x) * 4; im.data[i] = R; im.data[i + 1] = G; im.data[i + 2] = B; im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); return c;
+}
+function texSquareTiles(n, base, grout, seed, gw = 2) {
+  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), r = rnd(seed), w = S / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = (r() - 0.5) * 14; g.fillStyle = `rgb(${base[0] + v|0},${base[1] + v|0},${base[2] + v * 0.8|0})`; g.fillRect(i * w, j * w, w, w); }
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${r() < .5 ? '90,80,60' : '255,255,255'},${0.05 + r() * 0.06})`; g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2); }
+  g.fillStyle = grout; for (let i = 0; i < n; i++) { g.fillRect(i * w, 0, gw, S); g.fillRect(0, i * w, S, gw); }
+  return c;
+}
+function texTerrazzo() {
+  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), r = rnd(31), cs = ['#8b8d90', '#b9b6ae', '#6f7072', '#d8d4c8', '#a79a86', '#c9b79c'];
+  g.fillStyle = '#d6d3cb'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 900; i++) { g.fillStyle = cs[(r() * cs.length) | 0]; g.globalAlpha = 0.55 + r() * 0.4; const x = r() * S, y = r() * S, a = 0.8 + r() * 2.2; for (const [dx, dy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) { g.beginPath(); g.ellipse(x + dx, y + dy, a, a * (0.6 + r() * 0.5), r() * 3, 0, 6.283); g.fill(); } }
+  g.globalAlpha = 1; return c;
+}
+function texCeil(coffer) {
+  const S = 256, c = mkCanvas(S, S), g = c.getContext('2d'), r = rnd(52);
+  g.fillStyle = '#f3f1ec'; g.fillRect(0, 0, S, S);
+  if (!coffer) { for (let y = 0; y < S; y += 32) { g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(0, y, S, 2); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(0, y + 2, S, 1.5); } for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(120,100,80,${r() * 0.05})`; g.fillRect(r() * S, r() * S, 40, 1); } }
+  else { for (const p of [0, 128]) { g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(p - 5, 0, 10, S); g.fillRect(0, p - 5, S, 10); g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillRect(p - 2, 0, 4, S); g.fillRect(0, p - 2, S, 4); } }
+  return c;
+}
+function texHedge() {
+  const S = 128, c = mkCanvas(S, S), g = c.getContext('2d'), r = rnd(77);
+  g.fillStyle = '#3f6a3a'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 1400; i++) { const v = (r() - 0.5) * 70; g.fillStyle = `rgb(${50 + v * 0.5|0},${105 + v|0},${52 + v * 0.5|0})`; g.beginPath(); g.arc(r() * S, r() * S, 1 + r() * 3, 0, 6.283); g.fill(); }
+  return c;
+}
+function texWhite() { const c = mkCanvas(2, 2), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 2, 2); return c; }
+
+/* ================= GL ================= */
+let gl, prog, U = {}, TEX = {};
+const VS = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec2 aU; layout(location=4) in float aK;
+uniform mat4 uVP;
+out vec3 vP; out vec3 vN; out vec3 vC; out vec2 vU; out float vK;
+void main(){ vP=aP; vN=aN; vC=aC; vU=aU; vK=aK; gl_Position=uVP*vec4(aP,1.0); }`;
+const FS = `#version 300 es
+precision highp float;
+in vec3 vP; in vec3 vN; in vec3 vC; in vec2 vU; in float vK;
+uniform sampler2D uT; uniform vec3 uCam; uniform vec3 uSunD; uniform vec3 uSunC; uniform vec3 uSky; uniform vec3 uGnd; uniform float uHead; uniform vec3 uFog; uniform float uFogD; uniform float uAlpha;
+out vec4 o;
+void main(){
+  vec3 V = uCam - vP; float dist = length(V); V /= dist;
+  vec3 N = normalize(vN);
+  float f = dot(N, V);
+  vec4 t = texture(uT, vU);
+  vec3 alb = vC * t.rgb;
+  vec3 col;
+  if (vK > 1.5) { col = alb; }
+  else {
+    if (vK > 0.5 && f < 0.0) discard;
+    if (vK < -0.5 && f > 0.0) discard;
+    if (f < 0.0) N = -N;
+    float nl = max(dot(N, uSunD), 0.0);
+    vec3 amb = mix(uGnd, uSky, N.y * 0.5 + 0.5);
+    float head = max(dot(N, V), 0.0) * uHead / (1.0 + 0.05 * dist * dist);
+    col = alb * (amb + uSunC * nl + head);
+  }
+  float fg = clamp(1.0 - exp(-uFogD * dist * dist), 0.0, 1.0);
+  col = mix(col, uFog, fg);
+  o = vec4(col, t.a * uAlpha);
+}`;
+function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function mkTex(canvas, mip = true) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  if (mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const ext = gl.getExtension('EXT_texture_filter_anisotropic'); if (ext) gl.texParameterf(gl.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
+  else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  return t;
+}
+function initGL(canvas) {
+  gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+  if (!gl) throw new Error('WebGL2 is not available in this browser.');
+  prog = gl.createProgram(); gl.attachShader(prog, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  for (const n of ['uVP','uT','uCam','uSunD','uSunC','uSky','uGnd','uHead','uFog','uFogD','uAlpha']) U[n] = gl.getUniformLocation(prog, n);
+  TEX.white = mkTex(texWhite(), false); TEX.wood = mkTex(texHerringbone());
+  TEX.tile = mkTex(texTile([214, 212, 207], '#a7a49d', 2, 3)); TEX.stone = mkTex(texTile([172, 165, 154], '#7d776d', 3, 9));
+  TEX.conc = mkTex(texNoise([150, 150, 148], 26, 5)); TEX.grass = mkTex(texNoise([86, 128, 66], 36, 21, true));
+  TEX.gravel = mkTex(texNoise([166,154,134], 64, 31)); TEX.bark = mkTex(texNoise([104,66,44], 44, 41)); TEX.timber = mkTex(texPlanks([112,86,62], 5)); TEX.timberG = mkTex(texPlanks([150,142,128], 6, 7, 'rgba(0,0,0,0.35)')); TEX.deck = mkTex(texPlanks([116,100,86], 8, 8, 'rgba(0,0,0,0.5)')); TEX.hedge = mkTex(texHedge());
+  TEX.marble = mkTex(texDiamond()); TEX.limestone = mkTex(texSquareTiles(2, [222, 209, 187], 'rgba(176,166,150,0.85)', 14, 2)); TEX.tilediag = mkTex(texSquareTiles(4, [231, 222, 203], 'rgba(150,148,140,0.9)', 15, 2));
+  TEX.tileY = mkTex(texSquareTiles(4, [232, 216, 158], 'rgba(160,150,120,0.9)', 16, 2)); TEX.terrazzo = mkTex(texTerrazzo()); TEX.carpetG = mkTex(texNoise([88,122,76], 20, 51)); TEX.carpetB = mkTex(texNoise([96,112,146], 18, 52)); TEX.carpetN = mkTex(texNoise([208,194,170], 14, 53));
+  TEX.micro = mkTex(texNoise([172,174,164], 12, 61)); TEX.ceil = mkTex(texCeil(false)); TEX.coffer = mkTex(texCeil(true));
+  for (const k in HB) TEX[k] = mkTex(texHerringbone(HB[k]));
+  TEX.cement = mkTex(texCement()); TEX.checker = mkTex(texChecker(4, [28, 28, 30], [236, 233, 226], 'rgba(120,115,105,0.8)'));
+  TEX.terra = mkTex(texSquareTiles(3, [158, 76, 46], 'rgba(226,214,192,0.95)', 14, 3)); TEX.mosaic = mkTex(texSquareTiles(16, [44, 104, 104], 'rgba(214,226,222,0.9)', 5, 1));
+  TEX.oakplank = mkTex(texPlanks([196, 160, 112], 77, 6, 'rgba(70,48,24,0.35)')); TEX.carpetW = mkTex(texNoise([182, 174, 164], 12, 88)); TEX.slate = mkTex(texSquareTiles(3, [66, 70, 76], 'rgba(24,24,26,0.9)', 9, 3));
+    TEX.roof = mkTex(texRoof()); TEX.glass = TEX.white; TEX.blob = mkTex(texBlob(), false);
+}
+function finalize() {
+  for (const k in BATCH) {
+    const b = BATCH[k]; if (!b.n) continue;
+    b.vao = gl.createVertexArray(); gl.bindVertexArray(b.vao);
+    b.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.d), gl.STATIC_DRAW);
+    const S = 48; let o = 0;
+    [[0,3],[1,3],[2,3],[3,2],[4,1]].forEach(([loc, n]) => { gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, S, o); o += n * 4; });
+    b.d = null; b.tex = b.tex;
+  }
+  gl.bindVertexArray(null);
+}
+const LIGHT = {
+  sunD: (() => { const v = [0.45, 0.75, 0.35], l = Math.hypot(...v); return v.map(x => x / l); })(),
+  sunC: [0.34, 0.31, 0.26], sky: [0.76, 0.79, 0.84], gnd: [0.58, 0.54, 0.50], head: 0.22, fog: [0.80, 0.87, 0.94], fogD: 0.00011
+};
+function drawScene(vp, cam, vis) {
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(U.uVP, false, vp); gl.uniform3fv(U.uCam, cam); gl.uniform3fv(U.uSunD, LIGHT.sunD); gl.uniform3fv(U.uSunC, LIGHT.sunC);
+  gl.uniform3fv(U.uSky, LIGHT.sky); gl.uniform3fv(U.uGnd, LIGHT.gnd); gl.uniform1f(U.uHead, LIGHT.head); gl.uniform3fv(U.uFog, LIGHT.fog); gl.uniform1f(U.uFogD, LIGHT.fogD);
+  gl.uniform1i(U.uT, 0); gl.activeTexture(gl.TEXTURE0);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  const pass = (trans) => {
+    for (const k in BATCH) {
+      const b = BATCH[k]; if (!b.n || !!b.def.trans !== trans || !vis(b.layer)) continue;
+      gl.bindTexture(gl.TEXTURE_2D, TEX[b.tex]); gl.uniform1f(U.uAlpha, b.def.alpha || 1);
+      gl.bindVertexArray(b.vao); gl.drawArrays(gl.TRIANGLES, 0, b.n);
+    }
+  };
+  gl.disable(gl.BLEND); gl.depthMask(true); pass(false);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -2); pass(true);
+  gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND);
+}
+
+'use strict';
+/* ================= house structure (meters; x east, z south, y up) ================= */
+const H1 = 2.85, RW = 13.0, RD = 13.43;
+const COL = [], MAPW = [[], []], STAIRS = [], PLAN = { walls: [], stairs: [], holes: [] };
+const CEILC = [1.22, 1.26, 1.34], WCOL = hexc(0xf2efe9), FRAME = hexc(0xeeebe4), WHITE = hexc(0xf4f1ec);
+const hipH = (x, z) => Math.min(2.6, 0.35 + 0.9 * Math.min(x, RW - x, z, RD - z));
+const DORM = { x0: 0.9, x1: 2.22, z0: 4.3, z1: 8.2, h: 2.35 }; /* set-back flat-roofed dakkapel on the west (back) slope */
+const DORM2 = { x0: 2.94, x1: RW - 2.94, z0: RD - (2.1 - 0.35) / 0.9, z1: RD - 0.4, h: 2.1 }; /* plot 2.0: long flat-roofed dakkapel on the south slope over slaapkamer 4, badkamer and slaapkamer 5 */
+const inDorm = (d, x, z) => x >= d.x0 && x < d.x1 && z >= d.z0 && z <= d.z1;
+const ceilO = (x, z) => inDorm(DORM, x, z) ? DORM.h : hipH(x, z);   /* original roof */
+const ceilN = (x, z) => inDorm(DORM, x, z) ? DORM.h : inDorm(DORM2, x, z) ? DORM2.h : hipH(x, z);   /* plot 2.0 */
+const ceilH = (x, z) => S.plot === '1' ? ceilO(x, z) : ceilN(x, z);
+const D = (c, w = 0.9) => ({ c, w, sill: 0, h: 2.1 });
+const Wn = (c, w, sill = 0.9, h = 1.3) => ({ c, w, sill, h, win: true });
+const Op = (c, w, h = 2.2) => ({ c, w, sill: 0, h });
+
+function piece(layer, level, axis, c, t, sa, sb, y0, topFn, varTop, col, tex) {
+  if (sb - sa < 0.01) return;
+  const yb = level ? H1 : 0, w2 = t / 2;
+  const S = [sa];
+  if (varTop) for (let s = Math.ceil((sa + 0.01) / 0.25) * 0.25; s < sb - 0.01; s += 0.25) S.push(s);
+  S.push(sb);
+  const T = S.map(s => Math.max(y0, topFn(s)));
+  if (T.every(v => v <= y0 + 0.02)) return;
+  const to = (s, y, off) => axis === 'x' ? [s, yb + y, c + off] : [c + off, yb + y, s];
+  const cb = sh(col, 0.80), o = { layer, tex };
+  for (let i = 0; i < S.length - 1; i++) {
+    for (const sg of [1, -1]) {
+      const nrm = axis === 'x' ? [0, 0, sg] : [sg, 0, 0];
+      Q([to(S[i], y0, sg*w2), to(S[i+1], y0, sg*w2), to(S[i+1], T[i+1], sg*w2), to(S[i], T[i], sg*w2)], nrm, [cb, cb, col, col], o);
+    }
+    Q([to(S[i], T[i], -w2), to(S[i+1], T[i+1], -w2), to(S[i+1], T[i+1], w2), to(S[i], T[i], w2)], [0, 1, 0], [col, col, col, col], o);
+  }
+  for (const [s, sg, k] of [[sa, -1, 0], [sb, 1, S.length - 1]]) {
+    const nrm = axis === 'x' ? [sg, 0, 0] : [0, 0, sg];
+    Q([to(s, y0, -w2), to(s, y0, w2), to(s, T[k], w2), to(s, T[k], -w2)], nrm, [cb, cb, col, col], o);
+  }
+  const yt = yb + Math.max(...T);
+  COL.push(axis === 'x' ? { x0: sa, z0: c - w2, x1: sb, z1: c + w2, y0: yb + y0, y1: yt } : { x0: c - w2, z0: sa, x1: c + w2, z1: sb, y0: yb + y0, y1: yt });
+}
+function windowAt(layer, level, axis, c, t, a, b, op) {
+  const yb = level ? H1 : 0, y0 = yb + op.sill, y1 = y0 + op.h, f = 0.06, dp = t + 0.05, o = { ao: 1, layer };
+  const A = (s0, s1, ya, yb2) => axis === 'x' ? boxAB(s0, ya, c - dp/2, s1, yb2, c + dp/2, FRAME, o) : boxAB(c - dp/2, ya, s0, c + dp/2, yb2, s1, FRAME, o);
+  A(a, a + f, y0, y1); A(b - f, b, y0, y1); A(a, b, y0, y0 + f); A(a, b, y1 - f, y1);
+  if (b - a > 1.3) A((a + b)/2 - 0.025, (a + b)/2 + 0.025, y0, y1);
+  const g = axis === 'x' ? [[a,y0,c],[b,y0,c],[b,y1,c],[a,y1,c]] : [[c,y0,a],[c,y0,b],[c,y1,b],[c,y1,a]];
+  const gc = [0.72, 0.84, 0.94];
+  Q(g, axis === 'x' ? [0,0,1] : [1,0,0], [gc, gc, gc, gc], { tex: 'glass', layer });
+  if (op.fancy && axis === 'x') {   /* bathroom window: frosted lower panes, clear top lights, deep sills in and out */
+    const fy = y0 + f + (op.h - 2 * f) * 0.6, fc = [0.94, 0.96, 0.98], m = (a + b) / 2;
+    for (const [s0, s1] of [[a + f, m - 0.025], [m + 0.025, b - f]]) {
+      Q([[s0, y0 + f, c + 0.012], [s1, y0 + f, c + 0.012], [s1, fy, c + 0.012], [s0, fy, c + 0.012]], [0, 0, 1], [fc, fc, fc, fc], { layer });
+      Q([[s1, y0 + f, c - 0.012], [s0, y0 + f, c - 0.012], [s0, fy, c - 0.012], [s1, fy, c - 0.012]], [0, 0, -1], [fc, fc, fc, fc], { layer });
+    }
+    A(a + f, m - 0.025, fy - 0.015, fy + 0.015); A(m + 0.025, b - f, fy - 0.015, fy + 0.015);   /* transom bar between frosted and clear glass */
+    boxAB(a - 0.06, y0 - 0.035, c - 0.2, b + 0.06, y0, c + 0.1, WHITE, o);   /* sill board */
+    boxAB(a - 0.03, y0 - 0.02, c + 0.1, b + 0.03, y0 + 0.005, c + 0.16, hexc(0xd9d6d0), o);   /* outer drip edge */
+  }
+  COL.push(axis === 'x' ? { x0: a, z0: c - t/2, x1: b, z1: c + t/2, y0, y1 } : { x0: c - t/2, z0: a, x1: c + t/2, z1: b, y0, y1 });
+}
+function wall(level, axis, c, s0, s1, t, ops = [], o = {}) {
+  const hmax = o.h === undefined ? 2.6 : o.h, layer = o.layer || (level ? 'upper' : 'ground'), col = o.col || WCOL, n0 = COL.length, cf = o.ceil || ceilO;
+  const varTop = !!level && !o.flat;
+  const topFn = varTop ? (s => Math.min(hmax, cf(axis === 'x' ? s : c, axis === 'x' ? c : s) - 0.04)) : (() => hmax);
+  if (!o.noplan) MAPW[level].push(axis === 'x' ? [s0, c, s1, c] : [c, s0, c, s1]);
+  if (!o.noplan) PLAN.walls.push({ plot: o.plot, level, axis, c, s0, s1, t, ops: ops.map(q => ({ c: q.c, w: q.w, sill: q.sill, h: q.h, win: !!q.win })), kind: o.plan || '' });
+  const P = (a, b, y0, tf, vt) => piece(layer, level, axis, c, t, a, b, y0, tf, vt, col, o.tex);
+  let cur = s0;
+  for (const op of [...ops].sort((a, b) => a.c - b.c)) {
+    const a = Math.max(s0, op.c - op.w / 2), b = Math.min(s1, op.c + op.w / 2);
+    if (a > cur) P(cur, a, 0, topFn, varTop);
+    if (op.sill > 0) P(a, b, 0, () => op.sill, false);
+    P(a, b, op.sill + op.h, topFn, varTop);
+    if (op.win) windowAt(layer, level, axis, c, t, a, b, op);
+    cur = b;
+  }
+  if (s1 > cur) P(cur, s1, 0, topFn, varTop);
+  if (o.plot) for (let i = n0; i < COL.length; i++) COL[i].plot = o.plot;
+}
+function rail(level, x0, z0, x1, z1) {
+  const yb = level ? H1 : 0, layer = level ? 'upper' : 'ground', RW_ = hexc(0xf4f2ee), HR = hexc(0x5b3b2a), ax = Math.abs(z1 - z0) < 1e-6;
+  const o = { ao: 1, layer };
+  if (ax) { boxAB(x0, yb + 0.95, z0 - 0.035, x1, yb + 1.0, z0 + 0.035, HR, o); boxAB(x0, yb + 0.06, z0 - 0.02, x1, yb + 0.1, z0 + 0.02, RW_, o); }
+  else { boxAB(x0 - 0.035, yb + 0.95, z0, x0 + 0.035, yb + 1.0, z1, HR, o); boxAB(x0 - 0.02, yb + 0.06, z0, x0 + 0.02, yb + 0.1, z1, RW_, o); }
+  const len = ax ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(len / 0.13));
+  for (let i = 0; i <= n; i++) { const s = (ax ? x0 : z0) + len * i / n, big = i % 8 === 0, w = big ? 0.025 : 0.011; if (ax) boxAB(s - w, yb, z0 - w, s + w, yb + 0.95, z0 + w, RW_, o); else boxAB(x0 - w, yb, s - w, x0 + w, yb + 0.95, s + w, RW_, o); }
+  COL.push(ax ? { x0, z0: z0 - 0.07, x1, z1: z0 + 0.07, y0: yb, y1: yb + 1.0 } : { x0: x0 - 0.07, z0, x1: x0 + 0.07, z1, y0: yb, y1: yb + 1.0 });
+  MAPW[level].push([x0, z0, x1, z1]);
+}
+function buildStair(x0, x1, z0, z1, a, b, n = 14, glass = false) {
+  PLAN.stairs.push({ level: 0, x0, x1, z0, z1, a, b, n });
+  const dir = Math.sign(b - a), d = Math.abs(b - a) / (n - 1), r = H1 / n, oak = hexc(0xbf9a6e);
+  for (let i = 1; i < n; i++) {
+    const xa = a + dir * (i - 1) * d, xb = a + dir * i * d;
+    if (glass) { /* floating oak tread: thin slab, open between the treads, no stringer */
+      boxAB(Math.min(xa, xb) - 0.01, i * r - 0.055, z0, Math.max(xa, xb) + 0.03, i * r, z1, oak, { ao: 0.9, layer: 'ground' });
+    } else boxAB(Math.min(xa, xb), 0, z0, Math.max(xa, xb), i * r, z1, oak, { ao: 0.8, layer: 'ground' });
+  }
+  STAIRS.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0, z1, a, b, base: 0, rise: H1 });
+}
+function slabBox(x0, z0, x1, z1, y0, y1, layer) {
+  quadXZ(x0, z0, x1, z1, y1, hexc(0x55575c), { layer });
+  quadXZ(x0, z0, x1, z1, y0, WHITE, { layer, down: true });
+  const w = WHITE, o = { layer };
+  Q([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]], [0,0,1], [w,w,w,w], o); Q([[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]], [0,0,-1], [w,w,w,w], o);
+  Q([[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]], [1,0,0], [w,w,w,w], o); Q([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]], [-1,0,0], [w,w,w,w], o);
+}
+
+/* ---------- rooms (for HUD name + jump list) ---------- */
+const ROOMS = [
+  // level, name, rects, spawn [x,z,yaw]
+  [0, 'Hal', [[6.3,9.28,8.4,13.43]], [7.35, 12.6, 0]],
+  [0, 'Gang', [[3.74,4.04,9.0,9.28],[9.0,8.4,10.9,9.28]], [6.0, 8.2, 0]],
+  [0, 'Woonkamer', [[5.32,0,13,4.04],[9.0,4.04,13,7.4]], [6.4, 3.4, -1.57]],
+  [0, 'Keuken', [[0,0,5.32,4.04],[0,4.04,3.74,8.4]], [4.2, 3.2, 1.57]],
+  [0, 'Woonkamer 2', [[8.4,9.28,13,13.43]], [9.2, 10.3, -1.57]],
+  [0, 'Slaapkamer', [[0,9.28,3.19,13.43],[3.19,10.4,3.87,13.43]], [2.4, 10.0, 1.57]],
+  [0, 'Badkamer', [[3.87,10.4,6.3,13.43]], [5.0, 11.3, 3.14]],
+  [0, 'Gang (slaapkamer)', [[3.19,9.28,6.3,10.4]], [4.6, 9.85, 1.57]],
+  [0, 'Toilet', [[10.9,7.4,13,9.28]], [12.0, 8.6, 0]],
+  [0, 'Trap', [[9.0,7.4,10.9,8.4],[0,8.4,2.7,9.28]], [10.2, 8.8, 1.57]],
+  [0, 'Bijkeuken', [[-1.2,-4.04,1.9,-0.6],[0,-0.6,1.9,0]], [0.6, -1.5, 0]],
+  [0, 'Berging', [[-5.74,-4.04,-1.2,-0.6],[-5.74,-0.6,-2.2,1.1]], [-3.4, -1.8, 0]],
+  [0, 'CV-hok', [[-2.2,-0.6,0,1.1]], [-1.5, 0.6, 0]],
+  [0, 'Tuinberging', [[-8.65,-2.1,-6.13,1.1]], [-7.29, -1.2, 1.57]],
+  [0, 'Overkapping', [[6.2,13.43,8.5,14.6]], [7.35, 14.0, 0]],
+  [0, 'Tuinschuur', [[-11.7,-8.2,-7.5,-6.1]], [-9.6, -6.7, 0.2], 2],
+  [0, 'Kas', [[-12.9,-4.2,-10.6,-1.3]], [-11.65, -1.9, 0], 2],
+  [0, 'Tuinoverkapping', [[-12.8,20.1,-9.3,23.9]], [-11.0, 21.0, 0], 1],
+  [0, 'Terras', [[-8.3,1.1,-0.15,13.4]], [-1.6, 8.3, 1.57], 1],
+  [0, 'Noordtuin', [[-13.1,-8.5,-8.3,20.1]], [-9.8, -3.2, 0], 1],
+  [0, 'Oosttuin', [[1.9,-8.5,25.2,0],[-7.5,-8.5,1.9,-4.04]], [9.0, -2.0, 3.14], 1],
+  [0, 'Zuidtuin', [[13.5,0,25.2,14.6]], [19.0, 7.0, 1.57], 1],
+  [0, 'Westtuin', [[-8.3,14.6,25.2,26]], [7.35, 19.5, 0], 1],
+  [1, 'Inloopkast', [[0,0,5.28,4.0]], [2.85, 3.0, -1.57]],
+  [1, 'Slaapkamer 2', [[5.28,0,13,4.0]], [7.6, 2.8, 1.57]],
+  [1, 'Slaapkamer 3', [[0,4.0,3.65,8.5]], [2.6, 4.8, 1.57]],
+  [1, 'Slaapkamer 4', [[0,9.45,5.3,13.43]], [3.9, 11.0, 1.57]],
+  [1, 'Slaapkamer 5', [[7.77,9.45,13,13.43]], [8.9, 10.9, -1.57]],
+  [1, 'Badkamer', [[5.3,9.45,7.77,13.43]], [6.6, 10.6, 0]],
+  [1, 'Berging', [[9.22,4.0,13,7.4]], [10.2, 5.6, -1.57]],
+  [1, 'Overloop', [[0,0,13,13.43]], [5.5, 8.9, 0]],
+];
+function roomAt(level, x, z) {
+  for (const r of ROOMS) if (r[0] === level) for (const q of r[2]) if (x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3]) return r[1];
+  return level === 0 && (x < -0.5 || x > 13.5 || z < -4.5 || z > 14.6) ? 'Outside' : (level ? 'Overloop' : 'Outside');
+}
+
+/* ---------- build ---------- */
+function buildHouse() {
+  /* ground floors */
+  LAYER = 'ground';
+  const wood = [1, 1, 1], tile = [1, 1, 1];
+  const F0 = [   /* [x0,z0,x1,z1, as photographed, renovation: PVC herringbone colourways] */
+    [0,0,5.32,4.04,'wood','hbMix'],[0,4.04,3.74,8.4,'wood','hbMix'],                         /* keuken: mixed warm tones */
+    [3.74,4.04,9.0,9.28,'wood','hbTwoGang'],[2.7,8.4,3.74,9.28,'wood','hbTwoGang'],[0,8.4,2.7,9.28,'wood','hbTwoGang'],   /* gang + trap: two-tone zigzag */
+    [9.0,8.4,10.9,9.28,'wood','hbTwoGang'],[9.0,7.4,10.9,8.4,'wood','hbTwoGang'],
+    [5.32,0,13,4.04,'wood','wood'],[9.0,4.04,13,7.4,'wood','wood'],                          /* woonkamer: dark walnut herringbone */
+    [0,9.28,3.19,13.43,'wood','hbGreige'],[3.19,10.4,3.87,13.43,'wood','hbGreige'],           /* slaapkamer: soft greige */
+    [3.19,9.28,6.3,10.4,'wood','hbTwoGang'],[8.4,9.28,13,13.43,'wood','hbLight'],            /* woonkamer 2: light oak */
+    [3.87,10.4,6.3,13.43,'micro','hbGrey'],[6.3,9.28,8.4,13.43,'wood','hbTwoHal'],           /* badkamer: stone-grey PVC, hal: charcoal and oak zigzag */
+    [10.9,7.4,13,9.28,'limestone','hbTwoGrey'],                                               /* toilet: grey and white zigzag */
+    [-1.2,-4.04,1.9,-0.6,'conc','hbGrey'],[0,-0.6,1.9,0,'conc','hbGrey'],[-5.74,-4.04,-1.2,-0.6,'conc'],[-5.74,-0.6,-2.2,1.1,'conc'],[-2.2,-0.6,0,1.1,'tilediag'],[-8.65,-2.1,-6.13,1.1,'conc'],
+    [6.2,13.43,8.5,14.6,'stone'],
+  ];
+  for (const f of F0) {
+    quadXZ(f[0], f[1], f[2], f[3], 0.0, [1, 1, 1], { tex: f[4], layer: f[5] ? 'floorA' : 'ground' });
+    if (f[5]) quadXZ(f[0], f[1], f[2], f[3], 0.0, [1, 1, 1], { tex: f[5], layer: 'floorB' });
+  }
+  /* site */
+  quadXZ(-320, -320, 320, 320, -0.04, [1, 1, 1], { tex: 'grass', layer: 'site' });
+
+  /* walls: exterior main block */
+  const EX = 0.28, IN = 0.12;
+  wall(0, 'x', 0, 0, RW, EX, [D(0.85, 0.9), Wn(3.18, 2.3, 1.0, 1.2), Wn(6.95, 2.3, 0.8, 1.5), Wn(10.65, 2.2, 0.8, 1.5)]);
+  wall(0, 'x', RD, 0, RW, EX, [Wn(2.1, 1.6, 0.9, 1.3), Wn(4.7, 0.9, 1.3, 0.8), D(7.35, 1.0), Wn(10.8, 2.0, 0.9, 1.3)]);
+  wall(0, 'z', 0, 0, RD, EX, [Wn(2.2, 1.85, 0.9, 1.3), Wn(4.65, 1.1, 0, 2.35), D(6.05, 1.7), Wn(7.43, 1.05, 0, 2.35)]);
+  wall(0, 'z', RW, 0, RD, EX, [Wn(2.0, 2.2, 0.8, 1.5), Wn(5.5, 2.25, 0.8, 1.5), Wn(8.35, 0.8, 1.2, 0.8), Wn(11.4, 2.2, 0.8, 1.5)]);
+  /* interior ground */
+  wall(0, 'z', 5.32, 0, 4.04, 0.14);
+  wall(0, 'x', 4.04, 3.74, 9.0, 0.14, [Op(7.2, 2.0)]);
+  wall(0, 'z', 3.74, 4.04, 9.28, 0.14, [Op(6.65, 1.8)]);
+  wall(0, 'z', 9.0, 4.04, 7.4, 0.14);
+  wall(0, 'x', 7.4, 9.0, RW, 0.2);
+  wall(0, 'z', 10.9, 7.4, 9.28, IN, [D(8.86, 0.76)], { h: 2.4 });   /* WC wall: top = underside of the landing above the WC */
+  wall(0, 'x', 9.28, 0, RW, 0.14, [D(3.2, 0.8), Op(7.3, 1.95)]);
+  wall(0, 'z', 3.87, 10.4, RD, 0.14); wall(0, 'x', 10.4, 3.19, 6.3, 0.14, [D(5.0, 0.75)]);   /* bathroom: north wall along the gang, entrance from the gang */
+  wall(0, 'z', 6.3, 9.28, RD, 0.14, [D(9.8, 0.85)]);   /* door gang -> hal */
+  wall(0, 'z', 8.4, 9.28, RD, 0.14, [D(9.95, 0.85)]);
+  wall(0, 'x', 8.4, 1.2, 3.74, IN);
+  wall(0, 'z', 2.7, 8.4, 9.28, IN);
+  /* annex */
+  const AX = 0.24, TIMB = { col: [1, 1, 1], tex: 'timber' };
+  wall(0, 'x', -4.04, -1.2, 1.9, AX, [Wn(0.35, 1.6, 1.0, 1.1)]);
+  wall(0, 'z', 1.9, -4.04, 0, AX, [D(-1.55, 0.9)]);
+  wall(0, 'z', -1.2, -4.04, -0.6, IN, [D(-1.6, 0.9)]);
+  wall(0, 'x', -0.6, -2.2, 0, IN);
+  wall(0, 'z', 0, -0.6, 0, IN);
+  wall(0, 'x', -4.04, -5.74, -1.2, AX, [D(-3.5, 0.9)]);
+  wall(0, 'z', -5.74, -4.04, 1.1, AX);
+  wall(0, 'x', 1.1, -5.74, -2.2, AX, [D(-2.7, 0.9)]);
+  wall(0, 'x', 1.1, -2.2, 0, AX, [D(-1.6, 0.8)]);
+  wall(0, 'z', -2.2, -0.6, 1.1, IN);
+  wall(0, 'x', -2.1, -8.65, -6.13, AX, [Op(-7.39, 1.6, 2.1)], TIMB);
+  wall(0, 'z', -8.65, -2.1, 1.1, AX, [], TIMB); wall(0, 'z', -6.13, -2.1, 1.1, AX, [], TIMB);   /* shed stands 15 cm clear of the house */
+  wall(0, 'x', 1.1, -8.65, -6.13, AX, [], TIMB);
+  /* annex roofs + porch */
+  slabBox(-5.74-0.14, -4.04-0.14, 1.9+0.14, -0.6, 2.6, 2.78, 'aroof');
+  slabBox(-5.74-0.14, -0.6, 0, 1.1+0.14, 2.6, 2.78, 'aroof');
+  slabBox(0, -0.6, 1.9+0.14, 0, 2.6, 2.78, 'aroof');
+  slabBox(6.1, 13.57, 8.6, 14.7, 2.6, 2.75, 'aroof');
+  LAYER = 'ground';
+  for (const px of [6.3, 8.4]) { boxAB(px - 0.09, 0, 14.5, px + 0.09, 2.6, 14.68, WHITE, { layer: 'ground' }); COL.push({ x0: px - 0.09, z0: 14.5, x1: px + 0.09, z1: 14.68, y0: 0, y1: 2.6 }); }
+
+  /* ---- stairs + stair rails ---- */
+  buildStair(9.1, 10.9, 7.5, 8.34, 9.1, 10.9, 14, true);
+  const LR = H1 / 14, LAND = [10.9, 7.4, 13.0, 9.45];   /* stair A ends on a landing above the WC, one riser below the upper floor; you turn and step up once */
+  STAIRS[STAIRS.length - 1].rise = LR * 13; STAIRS.push({ x0: LAND[0], x1: LAND[2], z0: LAND[1], z1: LAND[3], a: LAND[0], b: LAND[2], base: LR * 13, rise: 0 }); PLAN.landing = LAND;   /* straight open stair: foot at the gang (west), climbs east, as in the photo */
+  { const z = 8.34, HRc = hexc(0x5b3b2a), WH = hexc(0xf4f2ee), L = 10.9 - 9.1, o = { ao: 1, layer: 'ground' };
+    const y = x => (x - 9.1) / L * H1;
+    Q([[9.1, 0.92, z], [10.9, H1 + 0.92, z], [10.9, H1 + 0.97, z], [9.1, 0.97, z]], [0, 0, 1], [HRc, HRc, HRc, HRc], { layer: 'ground' });
+    for (let i = 0; i <= 7; i++) { const x = 9.12 + i * (L - 0.04) / 7; boxAB(x - 0.012, y(x) + 0.2, z - 0.012, x + 0.012, y(x) + 0.95, z + 0.012, WH, o); }
+    COL.push({ x0: 9.45, z0: z, x1: 10.9, z1: z + 0.08, y0: 0, y1: 2.0 }); }
+  buildStair(0.3, 2.7, 8.47, 9.22, 0.3, 2.7);
+
+  /* ---- slab (upper floor) ---- */
+  const X0 = -0.14, Z0 = -0.14, X1 = RW + 0.14, Z1 = RD + 0.14, yT = H1, yB = H1 - 0.25;
+  const holes = [[3.74, 4.95, 8.27, 8.5], [9.1, 7.5, 10.9, 8.34], [0.9, 8.56, 2.7, 9.3], LAND]; PLAN.holes = holes;
+  const regions = [{ r: [5.3, 9.45, 7.77, 13.43], tex: 'tileY', b: 'tile' }, { r: [9.22, 4.0, 13.0, 7.4], tex: 'carpetB', b: 'wood' }, { r: [0, 0, 5.28, 4.0], tex: 'terrazzo', b: 'wood' }, { r: [5.28, 0, 13, 4.0], tex: 'carpetB', b: 'wood' }, { r: [0, 4.0, 3.65, 8.5], tex: 'carpetN', b: 'wood' }, { r: [0, 9.45, 5.3, 13.43], tex: 'carpetB', b: 'wood' }, { r: [7.77, 9.45, 13, 13.43], tex: 'carpetB', b: 'wood' }];
+  const xs = new Set([X0, X1]), zs = new Set([Z0, Z1]);
+  for (const h of holes) { xs.add(h[0]); xs.add(h[2]); zs.add(h[1]); zs.add(h[3]); }
+  for (const g of regions) { xs.add(g.r[0]); xs.add(g.r[2]); zs.add(g.r[1]); zs.add(g.r[3]); }
+  const XS = [...xs].sort((a, b) => a - b), ZS = [...zs].sort((a, b) => a - b);
+  for (let i = 0; i < XS.length - 1; i++) for (let j = 0; j < ZS.length - 1; j++) {
+    const cx = (XS[i] + XS[i+1]) / 2, cz = (ZS[j] + ZS[j+1]) / 2;
+    if (holes.some(h => cx > h[0] && cx < h[2] && cz > h[1] && cz < h[3])) continue;
+    const reg = regions.find(g => cx > g.r[0] && cx < g.r[2] && cz > g.r[1] && cz < g.r[3]);
+    quadXZ(XS[i], ZS[j], XS[i+1], ZS[j+1], yT, [1, 1, 1], { tex: reg ? reg.tex : 'terrazzo', layer: 'upperA' });
+    quadXZ(XS[i], ZS[j], XS[i+1], ZS[j+1], yT, [1, 1, 1], { tex: reg ? reg.b : 'wood', layer: 'upperB' });
+    quadXZ(XS[i], ZS[j], XS[i+1], ZS[j+1], yB, CEILC, { layer: 'slab', down: true, tex: 'ceil' });
+  }
+  { /* landing above the WC: slab one riser lower, you step up once to reach the upper floor */
+    const yl = yT - LR, yL = yB - LR, reg = regions.find(g => 12 > g.r[0] && 12 < g.r[2] && 8 > g.r[1] && 8 < g.r[3]);
+    boxAB(LAND[0], yL, LAND[1], LAND[2], yl, LAND[3], hexc(0xe4e0d8), { ao: 1, layer: 'slab' });
+    quadXZ(LAND[0], LAND[1], LAND[2], LAND[3], yl + 0.002, [1, 1, 1], { tex: 'wood', layer: 'upperA' });
+    quadXZ(LAND[0], LAND[1], LAND[2], LAND[3], yl + 0.002, [1, 1, 1], { tex: 'wood', layer: 'upperB' });
+  }
+  const fz = { layer: 'slab' };
+  Q([[X0,yB,Z1],[X1,yB,Z1],[X1,yT,Z1],[X0,yT,Z1]], [0,0,1], [WHITE,WHITE,WHITE,WHITE], fz); Q([[X1,yB,Z0],[X0,yB,Z0],[X0,yT,Z0],[X1,yT,Z0]], [0,0,-1], [WHITE,WHITE,WHITE,WHITE], fz);
+  Q([[X1,yB,Z1],[X1,yB,Z0],[X1,yT,Z0],[X1,yT,Z1]], [1,0,0], [WHITE,WHITE,WHITE,WHITE], fz); Q([[X0,yB,Z0],[X0,yB,Z1],[X0,yT,Z1],[X0,yT,Z0]], [-1,0,0], [WHITE,WHITE,WHITE,WHITE], fz);
+  for (const h of holes) {
+    const [a, b, c, d] = h;
+    Q([[a,yB,b],[c,yB,b],[c,yT,b],[a,yT,b]], [0,0,1], [WHITE,WHITE,WHITE,WHITE], fz); Q([[c,yB,d],[a,yB,d],[a,yT,d],[c,yT,d]], [0,0,-1], [WHITE,WHITE,WHITE,WHITE], fz);
+    Q([[a,yB,d],[a,yB,b],[a,yT,b],[a,yT,d]], [1,0,0], [WHITE,WHITE,WHITE,WHITE], fz); Q([[c,yB,b],[c,yB,d],[c,yT,d],[c,yT,b]], [-1,0,0], [WHITE,WHITE,WHITE,WHITE], fz);
+  }
+
+  /* ---- upper floor walls ---- */
+  const KN = { h: 0.22, flat: true };
+  wall(1, 'x', 0, 0, RW, EX, [], KN); wall(1, 'x', RD, 0, RW, EX, [], KN); wall(1, 'z', RW, 0, RD, EX, [], KN);
+  wall(1, 'z', 0, 0, RD, EX, [], KN);
+  wall(1, 'z', DORM.x0, DORM.z0, DORM.z1, 0.12, [Wn(6.3, 3.1, 0.45, 1.75)], { h: DORM.h, flat: true, plan: 'dormer' });
+  wall(1, 'x', DORM2.z1, DORM2.x0, DORM2.x1, 0.12, [Wn(4.1, 1.9, 0.7, 1.3), { ...Wn(6.53, 1.5, 0.85, 1.15), fancy: true }, Wn(8.95, 1.8, 0.7, 1.3)], { h: DORM2.h, flat: true, plan: 'dormer', layer: 'upperN', plot: '2', noplan: false });   /* dakkapel 2.0 front wall + windows */
+  wall(1, 'x', 4.0, 1.25, 11.72, IN, [D(4.17, 0.88), D(8.62, 0.93)]);
+  wall(1, 'z', 5.28, 1.42, 4.0, IN);
+  wall(1, 'z', 3.65, 4.0, 8.5, IN, [D(4.55, 0.94)]);
+  wall(1, 'x', 8.5, 0.28, 3.65, IN);
+  wall(1, 'x', 9.45, 0.6, 11.72, IN, [D(4.17, 0.9), D(7.1, 0.92), D(8.85, 0.9)]);
+  for (const cx of [5.3, 7.77]) {   /* partitions under the dakkapel: full height in plot 2.0, under the slope in the original */
+    wall(1, 'z', cx, 9.45, 12.7, IN, [], { layer: 'upperO', plot: '1', ceil: ceilO });
+    wall(1, 'z', cx, 9.45, 12.7, IN, [], { layer: 'upperN', plot: '2', ceil: ceilN, noplan: true });
+  }
+  wall(1, 'z', 9.22, 4.0, 7.4, IN, [D(6.55, 0.9)]);
+  wall(1, 'x', 7.4, 9.22, 11.72, IN);
+  /* rails */
+  rail(1, 3.76, 4.95, 8.27, 4.95); rail(1, 8.27, 4.95, 8.27, 8.5); rail(1, 3.76, 8.5, 8.27, 8.5);   /* vide reaches the yellow wall: no gang and no balustrade on that side (invisible barrier so you cannot walk over the void) */
+  COL.push({ x0: 3.69, z0: 4.95, x1: 3.83, z1: 8.5, y0: H1, y1: H1 + 1.0 });
+  rail(1, 9.1, 8.34, 10.9, 8.34); rail(1, 9.1, 7.5, 9.1, 8.34);
+  rail(1, 0.9, 9.3, 2.7, 9.3); rail(1, 0.9, 8.56, 0.9, 9.3);   /* stair B opening: rail along the open south side and the west end */
+
+  /* ---- roof ---- */
+  LAYER = 'roof';
+  const TOPC = [1, 1, 1], INC = hexc(0xf1eee8);
+  const clipH = (poly, ax, v, keepLess) => {   /* Sutherland-Hodgman against x=v or z=v (poly of [x,z]) */
+    const out = [], k = ax === 'x' ? 0 : 1, inside = p => keepLess ? p[k] <= v + 1e-9 : p[k] >= v - 1e-9;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], ip = inside(p), iq = inside(q);
+      if (ip) out.push(p);
+      if (ip !== iq) { const t = (v - p[k]) / (q[k] - p[k]); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    }
+    return out;
+  };
+  const VARS = [['roofO', [DORM]], ['roofN', [DORM, DORM2]]];
+  const roofPoly = (pts, ys) => { for (const [RL, DH] of VARS) roofPolyV(pts, ys, RL, DH); };
+  const roofPolyV = (pts, ys, RL, DH) => {
+    const heights = pts.map(([x, z], i) => ys ? ys[i] : hipH(x, z));
+    const hAt = (x, z) => { /* plane through the first three points */
+      const [p0, p1, p2] = pts, u = [p1[0] - p0[0], heights[1] - heights[0], p1[1] - p0[1]], w = [p2[0] - p0[0], heights[2] - heights[0], p2[1] - p0[1]];
+      const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      return heights[0] - (n[0] * (x - p0[0]) + n[2] * (z - p0[1])) / n[1];
+    };
+    const [q0, q1, q2] = pts, e1 = [q1[0] - q0[0], heights[1] - heights[0], q1[1] - q0[1]], e2 = [q2[0] - q0[0], heights[2] - heights[0], q2[1] - q0[1]];
+    let n = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]]; if (n[1] < 0) n = n.map(a => -a); n = tnorm(n);
+    let pieces = [pts];
+    for (const d of DH) {   /* subtract each dakkapel rectangle */
+      const next = [];
+      for (const pc of pieces) {
+        const parts = [], l = clipH(pc, 'x', d.x0, true), r0 = clipH(pc, 'x', d.x0, false), r = clipH(r0, 'x', d.x1, false), m = clipH(r0, 'x', d.x1, true),
+          bo = clipH(m, 'z', d.z0, true), mm = clipH(m, 'z', d.z0, false), to = clipH(mm, 'z', d.z1, false);
+        for (const q of [l, r, bo, to]) if (q.length >= 3) next.push(q);
+      }
+      pieces = next;
+    }
+    for (const pc of pieces) {
+      if (Math.abs(pc.reduce((a, p, i) => { const q = pc[(i + 1) % pc.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) < 1e-4) continue;
+      const P = pc.filter((q, i) => { const r = pc[(i + 1) % pc.length]; return Math.hypot(q[0] - r[0], q[1] - r[1]) > 1e-6; }).map(([x, z]) => [x, H1 + hAt(x, z), z]);
+      if (P.length < 3) continue;
+      Q(P, n, P.map(() => TOPC), { layer: RL, tex: 'roof', cull: 1 });
+      Q(P, n, P.map(() => [1.22, 1.26, 1.34]), { layer: RL, cull: -1, tex: 'ceil' });
+    }
+  };
+  const A = [-0.4, -0.4], B = [13.4, -0.4], C = [13.4, 13.83], Dd = [-0.4, 13.83];
+  const P1 = [2.5, 2.5], P2 = [10.5, 2.5], P3 = [10.5, 10.93], P4 = [2.5, 10.93];
+  /* truncated hip roof: four slopes up to a flat top (with domes), as in the photo; dakkapel rectangles are cut out */
+  roofPoly([A, B, P2, P1]); roofPoly([B, C, P3, P2]); roofPoly([C, Dd, P4, P3]); roofPoly([Dd, A, P1, P4]);
+  roofPoly([P1, P2, P3, P4], [2.6, 2.6, 2.6, 2.6]);
+  /* dakkapel: flat roof, timber cheeks, white-framed window in the front wall */
+  {
+    const yT = H1 + DORM.h, yS = H1 + hipH(DORM.x0, 5), X0 = DORM.x0 - 0.25, X1 = DORM.x1 + 0.1, Z0 = DORM.z0 - 0.15, Z1 = DORM.z1 + 0.15;
+    quadXZ(X0, Z0, X1, Z1, yT + 0.12, hexc(0x3a3836), { layer: 'roof' });
+    quadXZ(X0, Z0, X1, Z1, yT, WHITE, { layer: 'roof', down: true });
+    for (const [z, sg] of [[Z0 + 0.15, -1], [Z1 - 0.15, 1]]) {
+      Q([[X1 - 0.1, yT + 0.12, z + sg * 0.0], [X0, yT + 0.12, z], [X0, yT, z], [X1 - 0.1, yT, z]], [0, 0, sg], [[0.2,0.2,0.2],[0.2,0.2,0.2],[0.2,0.2,0.2],[0.2,0.2,0.2]], { layer: 'roof' });
+    }
+    for (const [z, sg] of [[DORM.z0, -1], [DORM.z1, 1]]) {
+      const k = [[DORM.x0, yS, z], [DORM.x1, yT, z], [DORM.x0, yT, z]];
+      Q(k, [0, 0, sg], [WHITE, WHITE, WHITE], { layer: 'roof' });
+      const o = k.map(p => [p[0], p[1], p[2] + sg * 0.03]);
+      Q(o, [0, 0, sg], [[1, 1, 1], [1, 1, 1], [1, 1, 1]], { layer: 'roof', tex: 'timber' });
+    }
+  }
+  /* dakkapel 2.0 (south): flat roof with overhang, white fascia, timber-clad cheeks */
+  {
+    const d = DORM2, yT = H1 + d.h, X0 = d.x0 - 0.25, X1 = d.x1 + 0.25, Z0 = d.z0 - 0.1, Z1 = d.z1 + 0.25, DK = [0.2, 0.2, 0.2], W4 = [WHITE, WHITE, WHITE, WHITE];
+    quadXZ(X0, Z0, X1, Z1, yT + 0.12, hexc(0x3a3836), { layer: 'roofN' });
+    quadXZ(X0, Z0, X1, Z1, yT, WHITE, { layer: 'roofN', down: true });
+    Q([[X1, yT + 0.12, Z1], [X0, yT + 0.12, Z1], [X0, yT, Z1], [X1, yT, Z1]], [0, 0, 1], [DK, DK, DK, DK], { layer: 'roofN' });
+    Q([[X0, yT + 0.12, Z0], [X0, yT + 0.12, Z1], [X0, yT, Z1], [X0, yT, Z0]], [-1, 0, 0], [DK, DK, DK, DK], { layer: 'roofN' });
+    Q([[X1, yT + 0.12, Z1], [X1, yT + 0.12, Z0], [X1, yT, Z0], [X1, yT, Z1]], [1, 0, 0], [DK, DK, DK, DK], { layer: 'roofN' });
+    for (const [x, sg] of [[d.x0, -1], [d.x1, 1]]) {   /* cheek: bottom edge follows the roof (flat on the hip face, then falling along the south slope to the eaves) */
+      const zc = RD - (sg < 0 ? x : RW - x), yS = H1 + hipH(x, d.z0), yE = H1 + hipH(x, d.z1);
+      const k = [[x, yS, d.z0]]; if (zc > d.z0 + 0.01 && zc < d.z1 - 0.01) k.push([x, yS, zc]);
+      k.push([x, yE, d.z1], [x, yT, d.z1], [x, yT, d.z0]);
+      if (sg > 0) k.reverse();
+      Q(k, [sg, 0, 0], k.map(() => WHITE), { layer: 'roofN' });
+      const o = k.map(p => [p[0] + sg * 0.03, p[1], p[2]]);
+      Q(o, [sg, 0, 0], o.map(() => [1, 1, 1]), { layer: 'roofN', tex: 'timber' });
+    }
+  }
+  /* skylights: glass outside, bright panel inside */
+  const sky = (x0, z0, x1, z1, SL = 'roof') => {
+    const P = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [x, H1 + hipH(x, z), z]);
+    const u = [P[1][0]-P[0][0], P[1][1]-P[0][1], P[1][2]-P[0][2]], v = [P[3][0]-P[0][0], P[3][1]-P[0][1], P[3][2]-P[0][2]];
+    let n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]]; if (n[1] < 0) n = n.map(a => -a); n = tnorm(n);
+    const off = d => P.map(p => [p[0] + n[0]*d, p[1] + n[1]*d, p[2] + n[2]*d]);
+    const g = [0.35, 0.5, 0.62]; Q(off(0.05), n, [g, g, g, g], { layer: SL, cull: 1 });
+    const l = [1.5, 1.6, 1.7]; Q(off(-0.04), n, [l, l, l, l], { layer: SL, cull: 2 });
+    const fr = FRAME; for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) { /* frame edge as thin boxes skipped for brevity */ }
+  };
+  for (const [dx, dz, r] of [[5.87, 6.7, 0.85], [9.0, 6.7, 0.6]]) { cyl(dx, H1 + 2.6, dz, r + 0.12, 0.12, hexc(0x4a4744), 28, { layer: 'roof' }); cyl(dx, H1 + 2.72, dz, r, 0.28, [0.82, 0.88, 0.93], 28, { r2: r * 0.55, layer: 'roof' }); }
+  sky(3.0, 0.9, 4.2, 2.1); sky(7.4, 0.9, 8.6, 2.1); sky(4.9, 11.2, 5.9, 12.3, 'roofO'); sky(9.6, 11.2, 10.6, 12.3, 'roofO');   /* the two south skylights exist only in the original (plot 2.0 drops them) */
+}
+
+'use strict';
+/* ================= furniture ================= */
+const K = {
+  oak: hexc(0xcaa77a), walnut: hexc(0x6a4a35), white: hexc(0xf1eee8), black: hexc(0x25272b), grey: hexc(0x90939a), dgrey: hexc(0x4a4d54),
+  lgrey: hexc(0xcbced2), sage: hexc(0x70877b), clay: hexc(0xb86f4d), navy: hexc(0x34485f), mustard: hexc(0xd2a243), cream: hexc(0xe9e1d0),
+  green: hexc(0x4d7b4b), green2: hexc(0x6e9c5b), steel: hexc(0xb9bec5), blue: hexc(0x7f98ae), linen: hexc(0xdad3c4), pink: hexc(0xcb9c95),
+  yellow: hexc(0xe9c92a), purple: hexc(0x57309a), magenta: hexc(0xb3186a), red: hexc(0xcf3328), orange: hexc(0xe46a2c), cobalt: hexc(0x1f55c8), turq: hexc(0x2a93cc), teal: hexc(0x2a8088), granite: hexc(0x1b1c1f),
+  brick: hexc(0x8b4a3c), stone: hexc(0x7a7a78), water: hexc(0xcfe3ee), warm: hexc(0xffe2a8)
+};
+const GLOW = 2; // cull flag for unlit/emissive
+
+function chair(col = K.oak, seat = K.cream) {
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * 0.19, 0, sz * 0.19, 0.04, 0.45, 0.04, col, { ao: 1 });
+  box(0, 0.45, 0, 0.46, 0.05, 0.46, seat); box(0, 0.5, -0.2, 0.44, 0.4, 0.04, col);
+}
+function officeChair() {
+  cyl(0, 0.02, 0, 0.26, 0.04, K.dgrey, 8); cyl(0, 0.06, 0, 0.03, 0.38, K.dgrey, 6); box(0, 0.44, 0, 0.5, 0.09, 0.5, K.black); box(0, 0.5, -0.24, 0.48, 0.5, 0.07, K.black);
+}
+function stool() { for (const a of [0, 2.1, 4.2]) box(Math.cos(a) * 0.14, 0, Math.sin(a) * 0.14, 0.03, 0.66, 0.03, K.steel, { ao: 1 }); cyl(0, 0.66, 0, 0.18, 0.06, K.black, 12); }
+function table(w, d, h = 0.75, col = K.oak) {
+  box(0, h - 0.04, 0, w, 0.04, d, col, { ao: 1 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * (w / 2 - 0.07), 0, sz * (d / 2 - 0.07), 0.06, h - 0.04, 0.06, K.black, { ao: 0.9 });
+}
+function roundTable(r, h, col = K.oak) { cyl(0, h - 0.03, 0, r, 0.03, col, 16); cyl(0, 0.03, 0, 0.04, h - 0.06, K.black, 6); cyl(0, 0, 0, r * 0.45, 0.03, K.black, 12); }
+function sofa(w = 2.2, col = K.sage) {
+  const d = 0.95, dk = sh(col, 0.9), lt = sh(col, 1.08);
+  for (const sx of [-1, 1]) box(sx * (w / 2 - 0.1), 0, 0.3, 0.05, 0.08, 0.05, K.black, { ao: 1 });
+  box(0, 0.08, 0, w, 0.3, d, dk); box(0, 0.08, -0.4, w, 0.78, 0.15, dk);
+  for (const sx of [-1, 1]) box(sx * (w / 2 - 0.1), 0.08, 0.02, 0.2, 0.52, d - 0.04, dk);
+  const n = Math.max(2, Math.round((w - 0.4) / 0.75)), cw = (w - 0.4) / n;
+  for (let i = 0; i < n; i++) { const x = -w / 2 + 0.2 + cw * (i + 0.5); box(x, 0.38, 0.1, cw - 0.02, 0.14, 0.7, lt); box(x, 0.5, -0.27, cw - 0.04, 0.38, 0.2, lt, { ao: 0.9 }); }
+}
+function armchair(col = K.mustard) {
+  const dk = sh(col, 0.9);
+  box(0, 0.1, 0, 0.82, 0.28, 0.85, dk); box(0, 0.1, -0.35, 0.82, 0.75, 0.15, dk);
+  for (const sx of [-1, 1]) box(sx * 0.36, 0.1, 0.02, 0.12, 0.5, 0.8, dk);
+  box(0, 0.38, 0.08, 0.58, 0.12, 0.62, sh(col, 1.1)); box(0, 0.5, -0.24, 0.56, 0.32, 0.14, sh(col, 1.1));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * 0.34, 0, sz * 0.34, 0.04, 0.1, 0.04, K.walnut, { ao: 1 });
+}
+function coffeeTable(w = 1.1, d = 0.6) { table(w, d, 0.4, K.walnut); box(0, 0.12, 0, w - 0.14, 0.02, d - 0.14, K.oak, { ao: 1 }); }
+function tvUnit(w = 1.8) {
+  box(0, 0.08, 0, w, 0.4, 0.45, K.walnut); for (let i = 1; i < 3; i++) box(-w / 2 + w * i / 3, 0.1, 0.226, 0.01, 0.36, 0.005, K.black, { ao: 1 });
+  for (const sx of [-1, 1]) box(sx * (w / 2 - 0.1), 0, 0, 0.04, 0.08, 0.3, K.black, { ao: 1 });
+  box(0, 0.48, 0, 0.3, 0.02, 0.2, K.black); box(0, 0.5, 0, 1.25, 0.72, 0.045, K.black); box(0, 0.54, 0.024, 1.2, 0.64, 0.004, hexc(0x15202e), { ao: 1 });
+}
+function bed(w = 1.6, len = 2.05, duvet = K.sage) {
+  box(0, 0.12, 0, w + 0.08, 0.26, len + 0.04, K.walnut); box(0, 0.38, 0.02, w, 0.2, len - 0.1, K.white);
+  box(0, 0.5, 0.3, w + 0.02, 0.1, len * 0.64, duvet, { ao: 0.9 }); box(0, 0.5, 0.2 + len * 0.32 - 0.02, w + 0.04, 0.12, 0.12, sh(duvet, 0.9));
+  for (const s of w > 1.45 ? [-1, 1] : [0]) box(s * w * 0.25, 0.56, -len / 2 + 0.32, w > 1.45 ? w * 0.42 : w * 0.7, 0.12, 0.38, K.cream);
+  box(0, 0.12, -len / 2 - 0.05, w + 0.1, 1.0, 0.09, sh(duvet, 0.7));
+}
+function nightstand() { box(0, 0.12, 0, 0.42, 0.4, 0.38, K.walnut); box(0, 0.4, 0.2, 0.3, 0.02, 0.005, K.black, { ao: 1 }); cyl(0, 0.52, 0, 0.05, 0.02, K.black, 8); cyl(0, 0.54, 0, 0.03, 0.14, K.black, 6); cyl(0, 0.66, 0, 0.1, 0.16, K.warm, 10, { r2: 0.07, cull: GLOW }); }
+function wardrobe(w = 1.6, d = 0.55, h = 2.2, col = K.white) {
+  box(0, 0, 0, w, h, d, col, { ao: 0.9 });
+  const n = Math.max(2, Math.round(w / 0.55));
+  for (let i = 1; i < n; i++) box(-w / 2 + w * i / n, 0.05, d / 2 + 0.004, 0.012, h - 0.1, 0.004, K.dgrey, { ao: 1 });
+  for (let i = 0; i < n; i++) box(-w / 2 + w * (i + 0.5) / n + (i % 2 ? -0.18 : 0.18) * 0, h * 0.5, d / 2 + 0.012, 0.015, 0.22, 0.02, K.steel, { ao: 1 });
+}
+function dresser(w = 1.4) { box(0, 0.12, 0, w, 0.78, 0.5, K.oak); for (let i = 0; i < 3; i++) box(0, 0.22 + i * 0.25, 0.254, w - 0.1, 0.005, 0.004, K.black, { ao: 1 }); box(0, 0.12, 0, w + 0.02, 0.04, 0.52, K.walnut); for (const sx of [-1, 1]) box(sx * (w / 2 - 0.08), 0, 0, 0.04, 0.12, 0.3, K.black, { ao: 1 }); lampTable(-w / 2 + 0.2, 0.9); }
+function lampTable(x, y) { cyl(x, y, 0, 0.06, 0.02, K.black, 8); cyl(x, y + 0.02, 0, 0.015, 0.22, K.black, 5); cyl(x, y + 0.2, 0, 0.11, 0.17, K.warm, 10, { r2: 0.08, cull: GLOW }); }
+function desk(w = 1.4, d = 0.65) {
+  box(0, 0.71, 0, w, 0.04, d, K.oak, { ao: 1 }); for (const sx of [-1, 1]) box(sx * (w / 2 - 0.03), 0, 0, 0.04, 0.71, d - 0.06, K.walnut);
+  box(0, 0.4, -d / 2 + 0.03, w - 0.1, 0.3, 0.02, K.walnut);
+  box(0.0, 0.75, -0.22, 0.52, 0.32, 0.02, K.black); box(0, 0.75, -0.215, 0.08, 0.1, 0.03, K.black); box(0, 0.755, -0.2, 0.5, 0.3, 0.004, hexc(0x2d4660), { ao: 1 });
+  box(0, 0.75, 0.05, 0.4, 0.015, 0.14, K.dgrey, { ao: 1 }); box(-0.5, 0.75, 0.0, 0.1, 0.12, 0.1, K.clay);
+}
+function bookcase(w = 1.0, h = 2.0, d = 0.32) {
+  box(0, 0, -d / 2 + 0.01, w, h, 0.02, K.walnut, { ao: 1 });
+  for (const sx of [-1, 1]) box(sx * (w / 2 - 0.01), 0, 0, 0.02, h, d, K.walnut, { ao: 1 });
+  const rows = Math.max(3, Math.round(h / 0.36)), pal = [K.clay, K.navy, K.mustard, K.cream, K.sage, K.pink, K.dgrey, K.blue], r = rnd(Math.floor(w * 100 + h * 10));
+  for (let i = 0; i <= rows; i++) {
+    const y = i * (h - 0.03) / rows; box(0, y, 0, w, 0.03, d, K.walnut, { ao: 1 });
+    if (i < rows) { let x = -w / 2 + 0.05; const yy = y + 0.035, mh = (h - 0.03) / rows - 0.07; while (x < w / 2 - 0.12) { const bw = 0.025 + r() * 0.03, bh = mh * (0.6 + r() * 0.4); if (r() < 0.12) { x += 0.12; continue; } box(x + bw / 2, yy, -0.02, bw, bh, d * 0.7, pal[(r() * pal.length) | 0], { ao: 0.95 }); x += bw + 0.003; } }
+  }
+}
+function plant(h = 1.0, pot = K.clay) {
+  cyl(0, 0, 0, 0.17, 0.3, pot, 10, { r2: 0.13 }); cyl(0, 0.28, 0, 0.14, 0.03, hexc(0x3b2b20), 10);
+  const r = rnd(Math.floor(h * 100)); ball(0, 0.3 + h * 0.5, 0, h * 0.26, K.green, 8, { sy: 1.2 });
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5; ball(Math.cos(a) * h * 0.2, 0.35 + h * (0.28 + r() * 0.4), Math.sin(a) * h * 0.2, h * 0.17, i % 2 ? K.green2 : K.green, 6); }
+}
+function floorLamp() { cyl(0, 0, 0, 0.14, 0.03, K.black, 10); cyl(0, 0.03, 0, 0.015, 1.5, K.black, 5); cyl(0, 1.4, 0, 0.2, 0.28, K.warm, 12, { r2: 0.12, cull: GLOW }); }
+function pendant(y, cordTop = 2.6, r = 0.2) { cyl(0, y + 0.25, 0, 0.007, cordTop - y - 0.25, K.black, 4); cyl(0, y, 0, r, 0.25, K.black, 14, { r2: r * 0.35 }); ball(0, y - 0.02, 0, r * 0.38, K.warm, 6, { cull: GLOW }); }
+function chandelier(top, y) {
+  cyl(0, y, 0, 0.01, top - y, K.black, 4); cyl(0, y, 0, 0.5, 0.03, K.black, 20); cyl(0, y + 0.03, 0, 0.5, 0.03, K.black, 20, { r2: 0.46 });
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; ball(Math.cos(a) * 0.46, y - 0.04, Math.sin(a) * 0.46, 0.07, K.warm, 6, { cull: GLOW }); }
+  ball(0, y - 0.06, 0, 0.12, K.warm, 6, { cull: GLOW });
+}
+function rug(w, d, col, col2) { box(0, 0, 0, w, 0.012, d, col2 || col, { ao: 1 }); box(0, 0.012, 0, w - 0.28, 0.004, d - 0.28, col, { ao: 1 }); }
+function art(w = 0.8, h = 0.6, col = K.clay, y = 1.5) {
+  box(0, y - h / 2, 0.02, w + 0.06, h + 0.06, 0.03, K.black, { ao: 1 }); box(0, y - h / 2 + 0.03, 0.04, w, h, 0.01, K.cream, { ao: 1 });
+  box(-w * 0.15, y - h * 0.15, 0.05, w * 0.4, h * 0.5, 0.004, col, { ao: 1 }); box(w * 0.2, y - h * 0.3, 0.05, w * 0.3, h * 0.35, 0.004, K.navy, { ao: 1 });
+}
+function mirror(w = 0.7, h = 1.2, y = 1.9) { box(0, y - h, 0.02, w + 0.05, h + 0.05, 0.03, K.black, { ao: 1 }); box(0, y - h + 0.025, 0.04, w, h, 0.01, hexc(0xaec3cf), { ao: 1 }); }
+function bench(w = 1.2) { box(0, 0.4, 0, w, 0.05, 0.38, K.oak, { ao: 1 }); for (const sx of [-1, 1]) box(sx * (w / 2 - 0.05), 0, 0, 0.05, 0.4, 0.34, K.black, { ao: 1 }); box(0, 0.12, 0, w - 0.14, 0.02, 0.3, K.walnut, { ao: 1 }); }
+function console_(w = 1.3) { box(0, 0.74, 0, w, 0.035, 0.34, K.walnut, { ao: 1 }); for (const sx of [-1, 1]) box(sx * (w / 2 - 0.04), 0, 0, 0.04, 0.74, 0.3, K.black, { ao: 1 }); cyl(w * 0.3, 0.775, 0, 0.07, 0.2, K.cream, 8, { r2: 0.04 }); }
+function shelf(w = 1.2, h = 2.0, d = 0.4) {
+  for (const sx of [-1, 1]) box(sx * (w / 2 - 0.02), 0, 0, 0.04, h, d, K.dgrey, { ao: 1 });
+  const rows = 5, r = rnd(Math.floor(w * 10 + h));
+  for (let i = 0; i <= rows; i++) { const y = i * (h - 0.03) / rows; box(0, y, 0, w, 0.03, d, K.grey, { ao: 1 }); if (i < rows && r() < 0.85) { let x = -w / 2 + 0.1; while (x < w / 2 - 0.25) { const bw = 0.15 + r() * 0.25, bh = 0.12 + r() * 0.2; box(x + bw / 2, y + 0.03, 0, bw, bh, d * 0.7, [K.brick, K.clay, K.dgrey, K.linen, K.green][(r() * 5) | 0]); x += bw + 0.05; } } }
+}
+function crates() { box(0, 0, 0, 0.6, 0.35, 0.4, K.clay); box(0, 0.35, 0, 0.6, 0.35, 0.4, K.dgrey); box(0.05, 0.7, 0, 0.5, 0.3, 0.38, K.oak); }
+function washer(col = K.white) { box(0, 0, 0, 0.6, 0.85, 0.6, col); cyl(0, 0.2, 0.3, 0.17, 0.02, K.dgrey, 14); box(0, 0.76, 0.3, 0.5, 0.06, 0.01, K.dgrey, { ao: 1 }); }
+function boiler() { cyl(0, 0, 0, 0.2, 1.6, K.white, 14); cyl(0, 1.6, 0, 0.2, 0.02, K.steel, 14); }
+function workbench(w = 1.8) { box(0, 0.88, 0, w, 0.05, 0.7, K.oak, { ao: 1 }); for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sx * (w / 2 - 0.05), 0, sz * 0.3, 0.07, 0.88, 0.07, K.dgrey, { ao: 1 }); box(0, 0.3, 0, w - 0.1, 0.04, 0.6, K.grey, { ao: 1 }); box(-0.4, 0.93, 0, 0.3, 0.2, 0.2, K.mustard); box(0.1, 0.93, 0.1, 0.4, 0.05, 0.25, K.black); }
+function bike() {
+  for (const sz of [-0.55, 0.55]) { const o = { cull: 0 }; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, b = (i + 1) / 12 * 6.283; const x0 = Math.cos(a) * 0.33, y0 = 0.33 + Math.sin(a) * 0.33, x1 = Math.cos(b) * 0.33, y1 = 0.33 + Math.sin(b) * 0.33; Q([[0.02, y0, sz + x0], [0.02, y1, sz + x1], [-0.02, y1, sz + x1], [-0.02, y0, sz + x0]], [1, 0, 0], [K.black, K.black, K.black, K.black]); } }
+  box(0, 0.45, 0, 0.04, 0.04, 1.1, K.clay, { ao: 1 }); box(0, 0.45, 0.35, 0.04, 0.5, 0.04, K.clay, { ao: 1 }); box(0, 0.9, 0.55, 0.5, 0.03, 0.03, K.black, { ao: 1 }); box(0, 0.85, -0.25, 0.1, 0.04, 0.22, K.black, { ao: 1 });
+}
+function wheelbarrow() { box(0, 0.35, 0, 0.6, 0.25, 0.9, K.green, { ao: 0.9 }); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, b = (i + 1) / 10 * 6.283; Q([[0.03, 0.17 + Math.sin(a) * 0.17, 0.55 + Math.cos(a) * 0.17], [0.03, 0.17 + Math.sin(b) * 0.17, 0.55 + Math.cos(b) * 0.17], [-0.03, 0.17 + Math.sin(b) * 0.17, 0.55 + Math.cos(b) * 0.17], [-0.03, 0.17 + Math.sin(a) * 0.17, 0.55 + Math.cos(a) * 0.17]], [1, 0, 0], [K.black, K.black, K.black, K.black]); } for (const sx of [-1, 1]) box(sx * 0.25, 0.3, -0.7, 0.04, 0.04, 0.6, K.dgrey, { ao: 1 }); }
+
+/* kitchen */
+function cabRun(len, depth = 0.62, col = K.white) {
+  box(0, 0, 0, len - 0.02, 0.1, depth - 0.06, K.black, { ao: 1 }); box(0, 0.1, 0, len, 0.78, depth, col, { ao: 0.9 });
+  box(0, 0.88, 0.0, len + 0.0, 0.04, depth + 0.02, K.granite, { ao: 1 });
+  const n = Math.max(1, Math.round(len / 0.6)); for (let i = 0; i <= n; i++) box(-len / 2 + len * i / n, 0.12, depth / 2 + 0.004, 0.008, 0.74, 0.004, K.dgrey, { ao: 1 });
+  for (let i = 0; i < n; i++) box(-len / 2 + len * (i + 0.5) / n, 0.78, depth / 2 + 0.012, 0.18, 0.012, 0.012, K.steel, { ao: 1 });
+}
+function upperCab(len) { box(0, 1.5, 0, len, 0.75, 0.35, K.white, { ao: 0.92 }); const n = Math.max(1, Math.round(len / 0.5)); for (let i = 0; i <= n; i++) box(-len / 2 + len * i / n, 1.52, 0.176, 0.008, 0.71, 0.004, K.dgrey, { ao: 1 }); }
+function island(w = 2.1, d = 1.0) { box(0, 0, 0, w - 0.1, 0.1, d - 0.1, K.black, { ao: 1 }); box(0, 0.1, -0.05, w - 0.1, 0.78, d - 0.2, K.white, { ao: 0.88 }); box(0, 0.88, 0, w, 0.04, d, K.granite, { ao: 1 }); const n = 3; for (let i = 0; i <= n; i++) box(-w / 2 + 0.05 + (w - 0.1) * i / n, 0.12, -0.05 - (d - 0.2) / 2 - 0.004, 0.008, 0.74, 0.004, K.dgrey, { ao: 1 }); }
+function fridge() { box(0, 0, 0, 0.6, 1.85, 0.65, K.steel, { ao: 0.92 }); box(0, 1.2, 0.327, 0.5, 0.006, 0.004, K.dgrey, { ao: 1 }); box(-0.22, 0.9, 0.34, 0.02, 0.5, 0.02, K.dgrey, { ao: 1 }); box(-0.22, 1.35, 0.34, 0.02, 0.3, 0.02, K.dgrey, { ao: 1 }); }
+function hob() { box(0, 0.92, 0, 0.58, 0.01, 0.5, K.black, { ao: 1 }); for (const [x, z] of [[-0.14, -0.1], [0.14, -0.1], [-0.14, 0.1], [0.14, 0.1]]) cyl(x, 0.93, z, 0.075, 0.004, K.dgrey, 12, { ao: 1 }); }
+function hood() { cyl(0, 1.75, -0.0, 0.34, 0.1, K.steel, 4, { r2: 0.12 }); box(0, 1.85, 0, 0.2, 0.7, 0.2, K.steel, { ao: 0.9 }); }
+function sink() { box(0, 0.915, 0, 0.7, 0.01, 0.42, K.steel, { ao: 1 }); box(0, 0.921, 0, 0.62, 0.005, 0.34, hexc(0x9ca3a9), { ao: 1 }); cyl(0, 0.92, -0.26, 0.015, 0.28, K.steel, 6); box(0, 1.18, -0.14, 0.02, 0.02, 0.2, K.steel, { ao: 1 }); }
+
+/* bathroom */
+function toilet() {
+  box(0, 0, -0.3, 0.38, 0.8, 0.16, K.white, { ao: 0.92 }); box(0, 0, -0.04, 0.36, 0.4, 0.5, K.white, { ao: 0.92 }); box(0, 0.4, 0, 0.35, 0.03, 0.44, K.white, { ao: 1 }); cyl(0.12, 0.8, -0.3, 0.025, 0.01, K.steel, 8);
+}
+function vanity(w = 1.2) {
+  box(0, 0.12, 0, w, 0.68, 0.5, K.oak, { ao: 0.9 }); box(0, 0.8, 0, w + 0.02, 0.04, 0.52, K.white, { ao: 1 });
+  const n = w > 0.9 ? 2 : 1; for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 0.5; box(x, 0.84, 0.02, 0.36, 0.05, 0.3, K.white, { ao: 1 }); box(x, 0.885, 0.02, 0.3, 0.005, 0.24, hexc(0xc5d4de), { ao: 1 }); cyl(x, 0.84, -0.18, 0.012, 0.16, K.steel, 6); box(x, 0.98, -0.12, 0.015, 0.015, 0.12, K.steel, { ao: 1 }); }
+  box(0, 0.12, 0.252, 0.008, 0.66, 0.004, K.black, { ao: 1 }); mirror(w * 0.8, 0.9, 2.05);
+  box(0, 0, -0.0, w - 0.1, 0.12, 0.4, K.black, { ao: 1 });
+}
+function bathtub(len = 1.7, w = 0.78) {
+  const h = 0.55, t = 0.07;
+  box(0, 0, -w / 2 + t / 2, len, h, t, K.white, { ao: 0.95 }); box(0, 0, w / 2 - t / 2, len, h, t, K.white, { ao: 0.95 });
+  box(-len / 2 + t / 2, 0, 0, t, h, w - 2 * t, K.white, { ao: 0.95 }); box(len / 2 - t / 2, 0, 0, t, h, w - 2 * t, K.white, { ao: 0.95 });
+  box(0, 0.12, 0, len - 2 * t, 0.02, w - 2 * t, K.water, { ao: 1 }); cyl(-len / 2 + 0.2, h, 0, 0.015, 0.2, K.steel, 6); box(-len / 2 + 0.2, h + 0.2, 0, 0.02, 0.02, 0.16, K.steel, { ao: 1 });
+}
+function walkIn(w = 1.15, d = 1.3) {
+  /* local +z side = glass screen, local +x side = open entrance, shower head at local -x/-z (back corner) */
+  const g = [0.75, 0.88, 0.96], H = 2.1, hw = w / 2, hd = d / 2, TL = hexc(0x8d8a84);
+  box(0, 0, 0, w, 0.04, d, TL, { ao: 1 }); box(0, 0.042, -hd + 0.06, w - 0.1, 0.006, 0.05, K.steel, { ao: 1 });
+  Q([[-hw, 0.04, hd], [hw, 0.04, hd], [hw, H, hd], [-hw, H, hd]], [0, 0, 1], [g, g, g, g], { tex: 'glass' });
+  Q([[hw, 0.04, hd], [hw, 0.04, hd - 0.35], [hw, H, hd - 0.35], [hw, H, hd]], [1, 0, 0], [g, g, g, g], { tex: 'glass' });
+  box(0, H - 0.02, hd, w, 0.025, 0.03, K.steel, { ao: 1 }); box(hw, H - 0.02, hd - 0.17, 0.03, 0.025, 0.35, K.steel, { ao: 1 });
+  cyl(-hw + 0.3, 2.14, -hd + 0.3, 0.14, 0.02, K.steel, 14); cyl(-hw + 0.3, 2.0, -hd + 0.12, 0.012, 0.15, K.steel, 6);
+  cyl(-hw + 0.3, 0.9, -hd + 0.04, 0.012, 1.15, K.steel, 6); box(-hw + 0.5, 1.05, -hd + 0.03, 0.14, 0.1, 0.05, K.steel, { ao: 1 });
+}
+function shower(w = 0.9, d = 0.9) {
+  box(0, 0, 0, w, 0.06, d, K.white, { ao: 1 }); cyl(0, 0.07, 0, 0.04, 0.01, K.steel, 8);
+  const g = [0.75, 0.88, 0.96], H = 2.0, hw = w / 2, hd = d / 2;
+  Q([[-hw, 0.06, hd], [hw, 0.06, hd], [hw, H, hd], [-hw, H, hd]], [0, 0, 1], [g, g, g, g], { tex: 'glass' });
+  Q([[hw, 0.06, hd], [hw, 0.06, -hd], [hw, H, -hd], [hw, H, hd]], [1, 0, 0], [g, g, g, g], { tex: 'glass' });
+  box(0, H - 0.03, hd, w, 0.03, 0.03, K.steel, { ao: 1 }); box(hw, H - 0.03, 0, 0.03, 0.03, d, K.steel, { ao: 1 });
+  cyl(-hw + 0.1, 0.9, -hd + 0.06, 0.012, 1.2, K.steel, 6); cyl(-hw + 0.1, 2.0, -hd + 0.14, 0.1, 0.02, K.steel, 12, { ao: 1 });
+}
+/* ---------- CV-hok equipment ---------- */
+const COPPER = hexc(0xb87333);
+function cvKetel() {
+  box(0, 1.0, 0, 0.46, 0.74, 0.34, K.white, { ao: 0.9 }); box(0, 1.47, 0.172, 0.34, 0.12, 0.006, K.black, { ao: 1 });
+  box(-0.1, 1.47, 0.176, 0.06, 0.04, 0.004, K.cobalt, { cull: GLOW }); cyl(0.12, 1.42, 0.18, 0.03, 0.02, K.steel, 10);
+  cyl(0.1, 1.74, -0.04, 0.05, 0.3, K.white, 10);
+  for (const [i, x] of [-0.15, -0.075, 0, 0.075, 0.15].entries()) cyl(x, 0.62, 0.05, 0.016, 0.38, i % 2 ? K.steel : COPPER, 6);
+}
+function expansievat() { cyl(0, 0.0, 0, 0.12, 0.34, K.red, 12, { r2: 0.1 }); cyl(0, 0.34, 0, 0.03, 0.55, COPPER, 6); }
+function boilerVat() { cyl(0, 0, 0, 0.3, 1.6, K.white, 16, { r2: 0.3 }); cyl(0, 1.6, 0, 0.24, 0.05, K.steel, 14); for (const dx of [-0.1, 0.1]) cyl(dx, 1.65, 0, 0.018, 0.2, COPPER, 6); }
+function verdeler(w = 0.9) {
+  box(0, 0.8, 0, w, 0.62, 0.13, K.lgrey, { ao: 0.9 }); box(0, 1.1, 0.07, w - 0.06, 0.012, 0.01, K.steel, { ao: 1 });
+  for (const y of [1.0, 0.9]) box(0, y, 0.075, w - 0.12, 0.035, 0.035, COPPER, { ao: 1 });
+  for (let i = 0; i < 8; i++) { const x = -w / 2 + 0.1 + i * (w - 0.2) / 7; box(x, 0.82, 0.075, 0.02, 0.16, 0.02, i % 2 ? K.red : K.cobalt, { ao: 1 }); }
+}
+function cvLeiding() { box(0.0, 1.3, 0, 0.55, 0.03, 0.03, COPPER, { ao: 1 }); box(0.0, 1.22, 0, 0.55, 0.03, 0.03, K.steel, { ao: 1 }); }
+function urinal() {
+  /* wall-hung urinal, local -z = wall */
+  box(0, 0.62, 0.11, 0.34, 0.62, 0.22, K.white, { ao: 0.92 }); box(0, 0.7, 0.2, 0.2, 0.42, 0.06, hexc(0xe6e3dc), { ao: 1 });
+  box(0, 0.5, 0.18, 0.1, 0.03, 0.1, K.steel, { ao: 1 }); cyl(0, 1.3, 0.03, 0.035, 0.02, K.steel, 10); box(0, 1.22, 0.02, 0.05, 0.1, 0.012, K.steel, { ao: 1 });
+}
+function wcScreen() { box(0, 0.3, 0.3, 0.03, 1.6, 0.6, hexc(0xd9d3c6), { ao: 0.9 }); box(0, 0.3, 0.3, 0.036, 0.04, 0.6, K.steel, { ao: 1 }); }
+function washTable(w = 1.0) {
+  /* local +z = front: oak console with stone top, vessel bowl, brass tap and mirror */
+  const TOP = hexc(0xd8d2c4), BR = hexc(0xc9a24a);
+  box(0, 0.8, 0, w, 0.05, 0.42, TOP, { ao: 1 }); box(0, 0.12, -0.02, w - 0.14, 0.04, 0.34, K.oak, { ao: 1 });
+  for (const sx of [-1, 1]) box(sx * (w / 2 - 0.05), 0, 0, 0.05, 0.8, 0.38, K.oak, { ao: 0.9 });
+  cyl(0, 0.85, 0.02, 0.21, 0.13, K.white, 20, { r2: 0.17 }); cyl(0, 0.85, 0.02, 0.17, 0.005, hexc(0xc7d4dc), 20);
+  cyl(0, 0.85, -0.17, 0.014, 0.3, BR, 6); box(0, 1.12, -0.11, 0.014, 0.014, 0.1, BR, { ao: 1 });
+  mirror(0.7, 0.9, 2.0);
+  box(w / 2 - 0.15, 0.85, 0.05, 0.1, 0.08, 0.1, K.cream, { ao: 1 }); cyl(-w / 2 + 0.17, 0.85, 0.05, 0.035, 0.1, K.sage, 8, { r2: 0.025 });
+}
+function coatPanel(w = 0.7, n = 4) {
+  /* wall panel with hooks and hanging coats; local +z = room side, local z=0 = wall */
+  box(0, 1.35, 0.01, w, 0.2, 0.025, K.oak, { ao: 1 }); const cols = [K.navy, K.clay, K.sage, K.mustard, K.dgrey];
+  for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n; box(x, 1.4, 0.04, 0.025, 0.025, 0.05, K.black, { ao: 1 }); if (i % 2 === 0 || n < 4) box(x, 0.62, 0.1, w / n * 0.8, 0.8, 0.1, cols[i % cols.length], { ao: 0.9 }); }
+}
+function shoeBench(w = 1.4) {
+  /* shoe bench with open shelf and a few pairs of shoes; local +z = front */
+  box(0, 0.42, 0, w, 0.05, 0.38, K.oak, { ao: 1 }); box(0, 0.12, 0, w - 0.06, 0.03, 0.34, K.oak, { ao: 1 });
+  for (const sx of [-1, 1]) box(sx * (w / 2 - 0.03), 0, 0, 0.04, 0.42, 0.36, K.oak, { ao: 0.9 });
+  for (let i = 0; i < 5; i++) { const x = -w / 2 + 0.2 + i * (w - 0.4) / 4, c = [K.black, K.white, K.clay, K.navy, K.black][i]; box(x, 0.15, 0.04, 0.1, 0.09, 0.26, c, { ao: 1 }); box(x + 0.12, 0.15, 0.04, 0.1, 0.09, 0.26, c, { ao: 1 }); }
+  box(w / 2 - 0.35, 0.47, 0, 0.4, 0.04, 0.3, K.sage, { ao: 1 });
+}
+function closetRack(w = 1.6, d = 0.55, h = 2.2) {
+  /* open walk-in wardrobe: carcass, hanging rail with clothes, shelves above, drawers/shoes below; local +z = front */
+  const cols = [K.navy, K.white, K.clay, K.sage, K.dgrey, K.mustard, K.linen, K.black];
+  box(0, 0, -d / 2 + 0.01, w, h, 0.02, K.white, { ao: 0.9 }); for (const sx of [-1, 1]) box(sx * (w / 2 - 0.01), 0, 0, 0.02, h, d, K.white, { ao: 0.9 });
+  box(0, h - 0.02, 0, w, 0.03, d, K.white, { ao: 0.9 }); box(0, 0.0, 0, w, 0.1, d, K.white, { ao: 0.9 });
+  box(0, 0.5, 0, w - 0.04, 0.02, d - 0.04, K.white, { ao: 1 }); box(0, h - 0.5, 0, w - 0.04, 0.02, d - 0.04, K.white, { ao: 1 });
+  cyl(0, h - 0.34, 0, 0.012, 0.01, K.steel, 4); box(0, h - 0.34, 0.02, w - 0.06, 0.015, 0.015, K.steel, { ao: 1 });
+  const n = Math.floor((w - 0.1) / 0.07); for (let i = 0; i < n; i++) { const x = -w / 2 + 0.07 + i * 0.07; box(x, h - 1.55 + (i % 3) * 0.06, 0.02, 0.04, 1.2 - (i % 3) * 0.06, 0.24, cols[(i * 5) % cols.length], { ao: 0.9 }); }
+  for (let i = 0; i < 4; i++) box(-w / 2 + 0.18 + i * (w - 0.36) / 3, 0.52, 0.0, 0.3, 0.1, 0.26, cols[(i * 3) % cols.length], { ao: 1 });
+  for (let i = 0; i < 3; i++) box(-w / 2 + 0.2 + i * 0.28, 0.1, 0.02, 0.24, 0.09, 0.3, i % 2 ? K.black : K.clay, { ao: 1 });
+}
+function closetIsland(w = 1.2, d = 0.6, h = 0.9) {
+  box(0, 0.06, 0, w, h - 0.06, d, K.walnut, { ao: 0.9 }); box(0, h, 0, w + 0.04, 0.03, d + 0.04, hexc(0xd8d2c4), { ao: 1 });
+  const n = Math.max(2, Math.round(w / 0.45)); for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n; box(x, 0.12 + r * (h - 0.2) / 2, d / 2 + 0.002, w / n - 0.03, (h - 0.24) / 2, 0.01, K.oak, { ao: 1 }); box(x, 0.12 + r * (h - 0.2) / 2 + (h - 0.24) / 4, d / 2 + 0.012, 0.12, 0.012, 0.012, BR2, { ao: 1 }); }
+}
+const BR2 = hexc(0xc9a24a);
+function builtIn(w = 1.4, h = 2.35, d = 0.6) {
+  /* built-in storage wall: white carcass, oak doors, brass bar handles; local +z = front */
+  box(0, 0, 0, w, h, d, K.white, { ao: 0.9 });
+  const n = Math.max(2, Math.round(w / 0.5));
+  for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n; box(x, 0.05, d / 2 + 0.006, w / n - 0.025, h - 0.1, 0.012, K.oak, { ao: 1 }); box(x + (i % 2 ? -1 : 1) * (w / n / 2 - 0.07), h * 0.5 - 0.2, d / 2 + 0.025, 0.014, 0.4, 0.014, BR2, { ao: 1 }); }
+  box(0, h * 0.78, d / 2 + 0.014, w - 0.04, 0.008, 0.002, K.dgrey, { ao: 1 });
+}
+function chimneyShaft(w = 0.55) {
+  /* boxed flue from the living-room fireplace, passing up through the storage room corner to the roof */
+  box(0, 0, 0, w, 2.6, w, WCOL, { ao: 0.9 });
+  box(0, 0.0, 0, w + 0.03, 0.1, w + 0.03, K.lgrey, { ao: 1 });                      // plinth
+  box(0, 0.6, w / 2 + 0.004, 0.22, 0.3, 0.012, K.steel, { ao: 1 }); box(0.07, 0.74, w / 2 + 0.012, 0.03, 0.03, 0.01, K.black, { ao: 1 });  // inspection hatch
+  box(0, 2.5, 0, w + 0.03, 0.1, w + 0.03, K.lgrey, { ao: 1 });                      // top trim
+}
+function flueStack() {
+  /* stainless double-wall flue through the flat roof, with collar and rain cap */
+  cyl(0, 2.55, 0, 0.16, 0.06, K.dgrey, 14); cyl(0, 2.6, 0, 0.11, 0.95, K.steel, 14);
+  cyl(0, 3.4, 0, 0.13, 0.04, K.steel, 14); cyl(0, 3.5, 0, 0.2, 0.1, K.dgrey, 14, { r2: 0.07 });
+}
+function basin() { box(0, 0.8, 0, 0.42, 0.14, 0.3, K.white, { ao: 0.95 }); cyl(0, 0.94, -0.1, 0.012, 0.14, K.steel, 6); box(0, 1.06, -0.04, 0.012, 0.012, 0.1, K.steel, { ao: 1 }); mirror(0.4, 0.6, 1.75); }
+function tree(h = 5) { cyl(0, 0, 0, 0.14, h * 0.45, hexc(0x5b4636), 7, { r2: 0.1 }); const r = rnd(Math.floor(h * 77)); for (let i = 0; i < 5; i++) ball((r() - 0.5) * h * 0.4, h * (0.55 + r() * 0.35), (r() - 0.5) * h * 0.4, h * (0.2 + r() * 0.07), i % 2 ? K.green : K.green2, 8); }
+function hedge(w, d, h = 1.1) { box(0, 0, 0, w, h, d, K.green, { ao: 0.8 }); }
+
+/* ---------- placement ---------- */
+function place(level, x, z, rot, fn, args = [], opt = {}) {
+  const yb = level ? H1 : 0; LAYER = opt.layer || (level ? 'upper' : 'ground');
+  push(x, yb, z, (rot || 0) * Math.PI / 180); beginCap(); fn(...args); const cp = endCap(); pop();
+  if (!cp) return;
+  const h = cp.y1 - cp.y0, n0 = COL.length;
+  if ((fn === plant || fn === oliveTree) && !opt.noCol) COL.push({ x0: x - 0.18, z0: z - 0.18, x1: x + 0.18, z1: z + 0.18, y0: yb, y1: yb + 1.0 });
+  else if (!opt.noCol && h > 0.25 && cp.y1 - yb > 0.3 && cp.y0 - yb < 0.6) COL.push({ x0: cp.x0 + 0.015, z0: cp.z0 + 0.015, x1: cp.x1 - 0.015, z1: cp.z1 - 0.015, y0: cp.y0, y1: cp.y1 });
+  { const fin = LAYER === 'furnA' ? 'A' : LAYER === 'furnB' ? 'B' : null; if (fin) for (let i = n0; i < COL.length; i++) COL[i].fin = fin; }
+  if (!opt.noBlob && h > 0.2 && cp.y0 - yb < 0.2) blob((cp.x0 + cp.x1) / 2, (cp.z0 + cp.z1) / 2, (cp.x1 - cp.x0) + 0.4, (cp.z1 - cp.z0) + 0.4, yb + 0.006, 0);
+}
+const NC = { noCol: true, noBlob: true };
+const placeA = (l, x, z, r, fn, a = [], o = {}) => place(l, x, z, r, fn, a, { ...o, layer: 'furnA' });
+const placeB = (l, x, z, r, fn, a = [], o = {}) => place(l, x, z, r, fn, a, { ...o, layer: 'furnB' });
+
+function pinball() {
+  box(0, 0.0, 0, 0.62, 0.8, 1.35, hexc(0x1d2c5c), { ao: 0.9 }); box(0, 0.8, 0.05, 0.62, 0.05, 1.0, hexc(0x3a5aa8), { ao: 1 });
+  box(0, 0.8, -0.62, 0.62, 0.8, 0.2, hexc(0x2a2f66), { ao: 0.9 }); box(0, 1.05, -0.51, 0.5, 0.5, 0.01, [1, 0.72, 0.25], { cull: GLOW });
+  for (const sx of [-1, 1]) box(sx * 0.25, 0, 0.55, 0.05, 0.12, 0.05, K.steel, { ao: 1 });
+}
+function oyster(col = K.purple) {
+  for (const sx of [-1, 1]) box(sx * 0.3, 0, 0.1, 0.03, 0.34, 0.03, K.steel, { ao: 1 });
+  box(0, 0.32, 0.05, 0.86, 0.14, 0.78, col); box(0, 0.4, -0.3, 0.9, 0.62, 0.12, sh(col, 1.08)); for (const sx of [-1, 1]) box(sx * 0.4, 0.34, -0.05, 0.1, 0.4, 0.62, sh(col, 0.9));
+}
+function coneChair(col = K.cobalt) { cyl(0, 0, 0, 0.25, 0.03, K.steel, 14); cyl(0, 0.03, 0, 0.025, 0.2, K.steel, 6); cyl(0, 0.22, 0, 0.07, 0.62, col, 16, { r2: 0.44 }); }
+function clothesRail(len = 1.6) {
+  for (const sx of [-1, 1]) { box(sx * len / 2, 0, 0, 0.025, 1.6, 0.025, K.steel, { ao: 1 }); box(sx * len / 2, 0, 0, 0.025, 0.04, 0.5, K.steel, { ao: 1 }); }
+  box(0, 1.58, 0, len, 0.025, 0.025, K.steel, { ao: 1 });
+  const q = rnd(Math.floor(len * 77)), cs = [K.orange, K.blue, K.cream, K.red, K.navy, K.sage, K.pink, K.mustard, K.dgrey, K.white];
+  for (let i = 0; i < len / 0.07; i++) box(-len / 2 + 0.05 + i * 0.07, 0.62 + q() * 0.2, 0, 0.045, 0.78 - q() * 0.15, 0.4, cs[(q() * cs.length) | 0], { ao: 0.9 });
+}
+
+/* ---------- renovated lounge (concept render): warm travertine, walnut, cream bouclé ---------- */
+const TRV = hexc(0xe6dac3), TRV2 = hexc(0xd4c6aa), CRM = hexc(0xeadfca), CRM2 = hexc(0xf3ead9), CRM3 = hexc(0xdccfb6), BRN = hexc(0x8c5a3a), WAL = hexc(0x5e3a26), OLV = hexc(0x55633f), LOG = hexc(0xb88454), LOG2 = hexc(0xa06c3e);
+const WARMG = [2.4, 1.5, 0.7];
+function sofaL() {
+  /* local +z = front; main run x -1.45..1.45, chaise toward x- running out to +z */
+  box(0, 0.06, 0, 2.9, 0.12, 0.95, hexc(0x6a5a46), { ao: 0.8 });
+  box(0, 0.12, 0, 2.9, 0.24, 0.95, CRM3, { ao: 0.9 });
+  box(0, 0.12, -0.42, 2.9, 0.72, 0.22, CRM, { ao: 0.9 });                    // back frame
+  box(1.37, 0.12, 0.05, 0.2, 0.52, 0.95, CRM, { ao: 0.9 });                    // right arm
+  for (const x of [-0.97, 0.0, 0.97]) box(x, 0.36, 0.06, 0.94, 0.17, 0.72, CRM2, { ao: 1 }); // seat cushions
+  for (const x of [-1.0, -0.33, 0.34, 1.0]) box(x, 0.5, -0.3, 0.62, 0.48, 0.2, CRM2, { ao: 1 }); // back cushions
+  box(-1.0, 0.56, -0.12, 0.4, 0.34, 0.13, BRN, { ao: 1 }); box(-0.52, 0.54, -0.14, 0.38, 0.32, 0.12, CRM, { ao: 1 });
+  box(0.7, 0.56, -0.12, 0.4, 0.34, 0.13, hexc(0xa9744d), { ao: 1 }); box(1.1, 0.54, -0.14, 0.36, 0.32, 0.12, CRM3, { ao: 1 });
+}
+function sofaChaise() {
+  box(0, 0.06, 0, 1.0, 0.12, 0.8, hexc(0x6a5a46), { ao: 0.8 }); box(0, 0.12, 0, 1.0, 0.24, 0.8, CRM3, { ao: 0.9 });
+  box(0, 0.36, 0, 0.96, 0.17, 0.72, CRM2, { ao: 1 });
+  box(0, 0.53, 0, 0.62, 0.025, 0.62, hexc(0xb88a5e), { ao: 1 });
+  box(0, 0.2, 0.38, 0.62, 0.35, 0.04, hexc(0xb88a5e), { ao: 1 });
+  for (let i = 0; i < 7; i++) box(-0.25 + i * 0.08, 0.1, 0.44, 0.02, 0.26, 0.04, hexc(0x9c7248), { ao: 1 });
+}
+function travertineTable() {
+  box(0, 0, 0, 0.9, 0.22, 0.5, TRV2, { ao: 1 }); box(0, 0.22, 0, 1.45, 0.2, 0.85, TRV, { ao: 1 });
+  box(0, 0.42, 0, 1.45, 0.01, 0.85, hexc(0xefe5cf), { ao: 1 });
+  box(-0.28, 0.43, 0.06, 0.3, 0.03, 0.22, hexc(0xe0d6c0), { ao: 1 }); box(-0.28, 0.46, 0.06, 0.28, 0.025, 0.2, hexc(0x8a8f84), { ao: 1 });
+  cyl(0.28, 0.43, 0.0, 0.13, 0.05, hexc(0x7a5a3c), 14, { r2: 0.09 }); ball(0.26, 0.55, -0.12, 0.12, hexc(0x5a4332), 12); cyl(0.26, 0.43, -0.12, 0.05, 0.08, hexc(0x5a4332), 10);
+  for (const [x, z] of [[-0.45, -0.2], [-0.35, -0.24]]) { cyl(x, 0.43, z, 0.035, 0.07, CRM2, 8); box(x, 0.5, z, 0.02, 0.02, 0.02, WARMG, { cull: GLOW }); }
+}
+function credenza2(w = 1.7) {
+  box(0, 0.12, 0, w, 0.42, 0.46, WAL, { ao: 0.9 });
+  for (let i = 1; i < 4; i++) box(-w / 2 + i * w / 4, 0.14, 0.232, 0.012, 0.38, 0.004, hexc(0x3a2417), { ao: 1 });
+  box(0, 0.08, 0.02, w - 0.1, 0.035, 0.4, K.black, { ao: 1 });
+  box(0, 0.065, 0.03, w - 0.05, 0.016, 0.46, WARMG, { cull: GLOW });
+  cyl(-w / 2 + 0.32, 0.54, 0, 0.1, 0.1, hexc(0x3a2a20), 12, { r2: 0.05 }); ball(-w / 2 + 0.32, 0.62, 0, 0.11, hexc(0x3a2a20), 12); cyl(-w / 2 + 0.32, 0.54, 0, 0.012, 0.18, hexc(0x3a2a20), 6);
+  ball(w / 2 - 0.3, 0.64, 0.0, 0.1, hexc(0x4a3b30), 10); cyl(w / 2 - 0.3, 0.54, 0, 0.07, 0.08, hexc(0x4a3b30), 10, { r2: 0.04 });
+  box(w / 2 - 0.62, 0.54, 0.02, 0.28, 0.04, 0.2, CRM2, { ao: 1 }); box(w / 2 - 0.62, 0.58, 0.02, 0.24, 0.03, 0.18, hexc(0x7a8274), { ao: 1 });
+}
+function tvSlab(w = 1.5) { box(0, 1.0, 0, w, 0.85, 0.04, hexc(0x0b0c0e), { ao: 0.6 }); box(0, 1.0, 0.021, w - 0.04, 0.81, 0.004, hexc(0x15171b), { ao: 1 }); }
+function fireplace() {
+  /* local +z = front; plinth 1.2 x 1.2, log niche in the front, 3-sided glass fire box on top, ceiling-high column */
+  const P = 0.6, fb = { ao: 1 };
+  box(0, 0, -0.35, 1.2, 0.52, 0.5, TRV, { ao: 0.9 });                         // back block
+  box(0, 0.32, 0.25, 1.2, 0.2, 0.7, TRV, { ao: 0.9 });                        // slab over the niche
+  box(-0.54, 0, 0.25, 0.12, 0.32, 0.7, TRV, { ao: 0.9 }); box(0.54, 0, 0.25, 0.12, 0.32, 0.7, TRV, { ao: 0.9 }); // niche sides
+  box(0, 0.0, 0.0, 0.96, 0.32, 0.02, hexc(0x2b1d14), { ao: 1 });
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) box(-0.4 + c * 0.16 + (r % 2) * 0.05, 0.015 + r * 0.15, 0.04, 0.14, 0.14, 0.5, (c + r) % 2 ? LOG : LOG2, { ao: 1 });
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) box(-0.4 + c * 0.16 + (r % 2) * 0.05 + 0.03, 0.045 + r * 0.15, 0.545, 0.08, 0.08, 0.004, hexc(0xd9b98a), { ao: 1 }); // log ends
+  const G = [0.78, 0.84, 0.88], yb = 0.52, yt = 1.16;
+  for (const x of [-0.46, 0.46]) box(x, yb, -0.3, 0.035, yt - yb, 0.7, K.black, fb);
+  box(0, yb, 0.38, 0.97, 0.035, 0.035, K.black, fb); box(0, yt - 0.035, 0.38, 0.97, 0.035, 0.035, K.black, fb);
+  for (const x of [-0.46, 0.46]) box(x, yb, 0.38, 0.035, yt - yb, 0.035, K.black, fb);
+  Q([[-0.46, yb + 0.03, 0.4], [0.46, yb + 0.03, 0.4], [0.46, yt - 0.03, 0.4], [-0.46, yt - 0.03, 0.4]], [0, 0, 1], [G, G, G, G], { tex: 'glass' });
+  for (const sx of [-1, 1]) Q([[sx * 0.47, yb + 0.03, 0.4], [sx * 0.47, yb + 0.03, -0.3], [sx * 0.47, yt - 0.03, -0.3], [sx * 0.47, yt - 0.03, 0.4]], [sx, 0, 0], [G, G, G, G], { tex: 'glass' });
+  box(0, yb, -0.3, 0.9, yt - yb, 0.02, hexc(0x1a1410), { ao: 1 });
+  for (const [x, z, y, w, h, c] of [[-0.3, 0.1, 0, 0.5, 0.07, LOG2], [0.0, -0.05, 0, 0.55, 0.08, LOG], [0.28, 0.15, 0, 0.4, 0.07, LOG2], [-0.1, 0.12, 0.07, 0.5, 0.07, LOG]]) box(x - w / 2 + 0.0, yb + 0.035 + y, z, w, h, 0.14, c, { ao: 1 });
+  for (const [x, z, h, c] of [[-0.28, 0.05, 0.36, [2.8, 1.2, 0.2]], [-0.08, 0.1, 0.5, [3.0, 1.5, 0.3]], [0.14, 0.0, 0.42, [2.8, 1.3, 0.25]], [0.3, 0.12, 0.3, [2.6, 1.0, 0.2]], [-0.02, -0.12, 0.38, [3.0, 1.6, 0.35]], [-0.2, -0.1, 0.26, [2.6, 1.1, 0.2]]]) box(x, yb + 0.12, z, 0.14, h, 0.08, c, { cull: GLOW });
+  for (const [x, z] of [[-0.15, 0.08], [0.15, 0.06]]) box(x, yb + 0.12, z, 0.07, 0.62, 0.05, [3.2, 2.2, 0.8], { cull: GLOW });
+  box(0, yt, -0.18, 1.0, 2.85 - yt, 0.8, TRV, { ao: 0.9 });                  // column to the ceiling
+}
+function boucleChair() {
+  cyl(0, 0, 0, 0.46, 0.2, hexc(0x5a4332), 18, { ao: 1 }); cyl(0, 0.18, 0, 0.5, 0.2, CRM2, 18, { ao: 1 }); cyl(0, 0.36, 0, 0.44, 0.1, CRM, 18, { ao: 1 });
+  for (let i = -3; i <= 3; i++) { const a = i * 0.36; const x = Math.sin(a) * 0.44, z = -Math.cos(a) * 0.44; ball(x, 0.58, z, 0.27, CRM2, 8); ball(x * 1.0, 0.86, z * 1.0, 0.22, CRM2, 8); }
+  for (const sx of [-1, 1]) ball(sx * 0.48, 0.62, -0.05, 0.2, CRM2, 8);
+  box(-0.25, 0.55, -0.08, 0.38, 0.32, 0.13, BRN, { ao: 1 });
+}
+function sideTable() { cyl(0, 0, 0, 0.17, 0.5, hexc(0x3b261a), 16, { r2: 0.11 }); cyl(0, 0.5, 0, 0.27, 0.04, hexc(0x3b261a), 18); cyl(0, 0.54, 0, 0.11, 0.05, hexc(0x9a6a45), 12, { r2: 0.085 }); cyl(0, 0.59, 0, 0.08, 0.02, hexc(0x7a4f2f), 12); }
+function oliveTree(h = 1.9) {
+  cyl(0, 0, 0, 0.3, 0.46, hexc(0xb9a88e), 18, { r2: 0.24 }); cyl(0, 0.46, 0, 0.035, h - 0.5, hexc(0x5b4636), 8);
+  for (const [x, y, z, r] of [[0, h - 0.05, 0, 0.36], [0.28, h - 0.45, 0.1, 0.3], [-0.26, h - 0.55, -0.1, 0.3], [0.1, h - 0.85, -0.28, 0.28], [-0.1, h - 0.95, 0.26, 0.28], [0.34, h - 0.9, -0.1, 0.24]]) ball(x, y, z, r, OLV, 8);
+}
+function arcLamp() { cyl(0, 0, 0, 0.2, 0.05, K.black, 14); cyl(0, 0.05, 0, 0.014, 1.5, K.black, 6); box(0.2, 1.5, 0, 0.45, 0.014, 0.014, K.black, { ao: 1 }); cyl(0.5, 1.3, 0, 0.19, 0.26, hexc(0xf6e6c4), 16, { r2: 0.13, cull: GLOW }); }
+function partition(w) { box(0, 0, 0, w, 2.6, 0.14, WCOL, { ao: 1 }); }
+function blind(w, h, y0) { box(0, y0, 0, w, h, 0.07, hexc(0xd2bd98), { ao: 1 }); for (let i = 1; i < 4; i++) box(0, y0 + h * i / 4, 0.04, w, 0.012, 0.01, hexc(0xa88b63), { ao: 1 }); box(0, y0 + h - 0.03, 0.04, w, 0.04, 0.03, hexc(0x8a7048), { ao: 1 }); }
+
+function furnish() {
+  /* ---------- GROUND: Keuken ---------- */
+  place(0, 2.965, 0.45, 0, cabRun, [3.33]); place(0, 3.3, 0.45, 0, sink, [], NC);
+  place(0, 4.94, 2.03, 270, cabRun, [2.54]); place(0, 4.94, 1.9, 270, hob, [], NC); place(0, 5.0, 1.9, 270, hood, [], NC);
+  place(0, 4.93, 3.6, 270, fridge);
+  place(0, 1.8, 0.32, 0, upperCab, [1.0], NC);
+  place(0, 2.18, 2.33, 0, island, [2.05, 1.2]);
+  for (const x of [1.55, 2.25, 2.95]) place(0, x, 3.3, 0, stool);
+  place(0, 1.7, 2.5, 0, pendant, [1.5]); place(0, 2.8, 2.5, 0, pendant, [1.5]);
+  place(0, 1.5, 5.9, 0, table, [1.9, 0.95]);
+  place(0, 1.05, 5.15, 0, chair, [K.yellow, K.yellow]); place(0, 1.95, 5.15, 0, chair, [K.white, K.white]); place(0, 1.05, 6.65, 180, chair, [K.white, K.white]); place(0, 1.95, 6.65, 180, chair, [K.yellow, K.yellow]);
+  place(0, 1.5, 5.9, 0, pendant, [1.55], NC); place(0, 0.4, 4.45, 0, plant, [1.1]);
+  place(0, 2.5, 8.07, 180, wardrobe, [2.4, 0.54, 2.3, K.linen]);
+  place(0, 3.3, 7.6, 0, plant, [0.8, K.stone]);
+  /* ---------- Woonkamer ---------- */
+  /* dining table removed; sofa + TV turned a quarter: TV on the west wall, opposite the east window, sofa facing it */
+  placeA(0, 9.31, 5.7, 90, tvUnit, [1.9]); placeA(0, 9.11, 5.7, 90, art, [1.0, 0.7, K.clay, 1.9], NC);
+  placeA(0, 10.6, 5.7, 0, rug, [2.8, 3.0, K.dgrey, K.grey]);
+  placeA(0, 11.7, 5.7, 270, sofa, [2.5, K.black]); placeA(0, 10.35, 5.7, 90, coffeeTable, [1.2, 0.65]); placeA(0, 10.6, 4.45, 0, oyster, [K.orange]);
+  placeA(0, 12.55, 4.4, 0, floorLamp); placeA(0, 12.55, 0.6, 0, plant, [1.3]); placeA(0, 5.8, 3.6, 0, plant, [1.0, K.stone]);
+  placeA(0, 12.45, 0.35, 0, bookcase, [1.0, 2.1, 0.32]);
+  placeA(0, 9.7, 7.15, 180, bookcase, [1.0, 2.0, 0.3]); placeA(0, 11.95, 7.1, 180, bookcase, [1.1, 1.1, 0.5]); placeA(0, 12.7, 6.9, 0, plant, [1.3]);
+  /* ---------- Woonkamer: renovated concept (finish "Dark herringbone") ---------- */
+  /* layout read from the concept: [sofa under art] [TV + credenza] [fireplace] [glass doors] along the south wall, looking south from the window side */
+  /* dining table removed; lounge turned a quarter: fireplace + TV on the west wall opposite the east window, sofa faces them */
+  placeB(0, 9.67, 4.72, 90, fireplace);
+  placeB(0, 9.3, 6.3, 90, credenza2, [1.8]); placeB(0, 9.13, 6.3, 90, tvSlab, [1.5], NC);
+  placeB(0, 10.7, 5.75, 0, rug, [2.5, 3.1, CRM2, CRM3]);
+  placeB(0, 11.8, 5.7, 270, sofaL); placeB(0, 10.92, 4.75, 270, sofaChaise);
+  placeB(0, 10.6, 6.25, 90, travertineTable);
+  placeB(0, 12.5, 4.3, 0, arcLamp);
+  placeB(0, 12.6, 0.6, 0, oliveTree, [2.0]); placeB(0, 6.0, 0.6, 0, oliveTree, [1.9]);
+  placeB(0, 12.0, 1.68, 270, boucleChair); placeB(0, 12.1, 0.63, 0, sideTable);
+  placeB(0, 12.7, 2.9, 270, bookcase, [1.6, 2.1, 0.32]);
+  placeB(0, 8.83, 0.09, 0, art, [1.1, 0.85, hexc(0xa87650), 1.35], NC);
+  for (const [x, w] of [[6.95, 2.3], [10.65, 2.2]]) placeB(0, x, 0.1, 0, blind, [w - 0.1, 0.5, 1.8], NC);
+  placeB(0, 12.9, 5.5, 270, blind, [2.15, 0.5, 1.8], NC);
+  /* ---------- Gang ---------- */
+  place(0, 3.97, 4.65, 90, bookcase, [0.95, 2.1, 0.32]); place(0, 4.2, 7.55, 90, pinball);
+  place(0, 5.3, 9.03, 180, console_, [1.4]); place(0, 5.3, 9.2, 180, mirror, [0.8, 1.1, 2.0], NC);
+  place(0, 5.0, 5.0, 20, oyster, [K.purple]); place(0, 5.75, 4.75, 0, roundTable, [0.25, 0.5], NC);
+  place(0, 8.55, 4.5, 0, plant, [1.4]); place(0, 8.78, 6.2, 270, bench, [1.0]);
+  /* ---------- Hal ---------- */
+  place(0, 6.6, 12.3, 90, bench, [1.0]); place(0, 6.39, 12.3, 90, mirror, [0.6, 1.1, 1.9], NC);
+  place(0, 7.35, 11.9, 0, rug, [1.0, 1.8, K.navy, K.linen]); place(0, 8.0, 13.0, 0, plant, [1.0]);
+  /* ---------- Badkamer ---------- */
+  place(0, 5.655, 12.64, 180, walkIn, [1.15, 1.3]); place(0, 5.78, 11.25, 270, toilet); place(0, 4.3, 13.0, 0, plant, [0.9]);
+  place(0, 4.2, 11.6, 90, vanity, [1.4]); place(0, 4.9, 10.9, 0, rug, [0.9, 0.6, K.blue, K.cream]);
+  /* ---------- Toilet ---------- */
+  place(0, 12.4, 7.87, 0, toilet); place(0, 11.45, 7.46, 0, urinal); place(0, 11.98, 7.52, 0, wcScreen); place(0, 12.7, 8.75, 270, washTable, [1.0]);
+  /* ---------- Tweede woonkamer (was werkkamer) ---------- */
+  place(0, 8.71, 11.7, 90, tvUnit, [1.8]); place(0, 8.5, 11.7, 90, art, [1.0, 0.7, K.clay, 1.9], NC);
+  place(0, 10.4, 11.7, 0, rug, [2.4, 2.4, K.dgrey, K.grey]);
+  place(0, 11.9, 11.7, 270, sofa, [2.3, K.sage]); place(0, 10.35, 11.7, 90, coffeeTable, [1.1, 0.6]);
+  place(0, 10.5, 10.1, 0, armchair, [K.mustard]); place(0, 12.45, 10.25, 0, sideTable);
+  place(0, 11.0, 9.53, 0, bookcase, [1.4, 2.1, 0.32]); place(0, 9.4, 9.7, 0, floorLamp); place(0, 12.55, 13.05, 0, floorLamp);
+  place(0, 8.85, 13.0, 0, plant, [1.2]); place(0, 12.5, 9.8, 0, plant, [1.0]);
+  /* ---------- Slaapkamer ---------- */
+  place(0, 1.17, 11.4, 90, bed, [1.6, 2.05, K.white]); place(0, 0.37, 10.3, 90, nightstand); place(0, 0.37, 12.5, 90, nightstand);
+  place(0, 3.55, 11.9, 270, wardrobe, [2.9, 0.54, 2.3, K.white]); place(0, 1.2, 9.6, 0, dresser, [1.4]);
+  place(0, 1.9, 11.4, 0, rug, [2.8, 2.4, K.sage, K.green]); place(0, 0.5, 13.0, 0, plant, [1.0]); place(0, 2.7, 12.9, 180, armchair, [K.blue]);
+  /* ---------- Bijkeuken / Berging / annex ---------- */
+  /* Bijkeuken = entrance from the garden: coats + shoes on the right (north wall), washer + dryer on the left against the CV-hok wall, door into the kitchen */
+  place(0, -0.9, -0.97, 180, washer); place(0, -0.3, -0.97, 180, washer, [K.lgrey]);
+  place(0, 1.5, -3.9, 0, coatPanel, [0.7, 4], NC); place(0, -0.85, -3.9, 0, coatPanel, [0.65, 3], NC);
+  place(0, 0.35, -3.72, 0, shoeBench, [1.45]);
+  place(0, -0.95, -2.7, 90, shelf, [0.9, 2.0, 0.4]);
+  place(0, -5.42, -3.0, 90, shelf, [2.4, 2.0, 0.4]); place(0, -4.55, -3.55, 0, workbench, [1.0]);
+  place(0, -4.2, 0.65, 90, bike); place(0, -4.2, 0.05, 90, bike); place(0, -2.6, -3.4, 0, crates); place(0, -3.5, -1.2, 0, crates);
+  /* CV-hok: boiler, expansion vessel, buffer tank, floor-heating manifold (placeholder sizes) */
+  place(0, -1.45, -0.37, 0, cvKetel); place(0, -1.97, -0.34, 0, expansievat); place(0, -0.45, -0.24, 0, boilerVat); place(0, -0.13, 0.55, 270, verdeler, [0.9]);
+  place(0, -1.0, -0.3, 0, cvLeiding, [], NC);
+  place(0, -8.33, -0.6, 90, shelf, [2.0, 2.0, 0.4]); place(0, -7.29, 0.55, 0, wheelbarrow); place(0, -6.59, -0.2, 0, crates);
+  place(0, 7.35, 13.9, 0, rug, [0.9, 0.6, K.dgrey, K.dgrey], NC); place(0, 6.75, 14.35, 0, plant, [1.1, K.stone]); place(0, 8.0, 14.35, 0, plant, [0.9, K.stone]);
+  /* ---------- UPSTAIRS ---------- */
+  // Inloopkast (was slaapkamer 1): open hanging racks along the high walls, low shoe shelf under the slope, island with drawers
+  place(1, 4.93, 2.6, 270, closetRack, [2.2, 0.55, 2.3]); place(1, 2.75, 3.72, 180, closetRack, [1.5, 0.55, 2.2]);
+  place(1, 0.6, 2.4, 90, shelf, [1.8, 0.9, 0.35]); place(1, 3.6, 0.85, 0, closetIsland, [1.8, 0.5, 0.8]);
+  place(1, 3.2, 2.15, 0, closetIsland, [1.2, 0.65, 0.92]); place(1, 3.3, 2.5, 0, rug, [2.6, 2.4, K.linen, K.sage], NC);
+  place(1, 4.95, 3.93, 180, mirror, [0.45, 1.8, 2.0], NC);
+  // Slaapkamer 2: bed moved to the other side of the door (east), turned 180 degrees (headboard against the south wall)
+  place(1, 10.6, 2.9, 180, bed, [1.8, 2.05, K.lgrey]); place(1, 9.4, 3.85, 180, nightstand); place(1, 11.8, 3.85, 180, nightstand);
+  place(1, 6.95, 3.69, 180, wardrobe, [2.0, 0.5, 1.75, K.turq]); place(1, 5.6, 2.2, 90, vanity, [0.7]); place(1, 10.6, 2.9, 0, rug, [3.0, 2.4, K.sage, K.linen], NC);
+  place(1, 7.4, 1.7, 0, armchair, [K.clay]); place(1, 5.9, 1.2, 0, plant, [0.9]);
+  // Slaapkamer 3 (dormer): only a bed, head against the east wall, so you wake up looking out through the dormer window
+  place(1, 2.5, 6.3, 270, bed, [1.6, 2.05, K.orange]);
+  // Slaapkamer 4: bed against the stair side (north wall), turned 90 degrees left (head to the north); wardrobe + desk on the other (east) side
+  place(1, 2.1, 10.55, 0, bed, [1.6, 2.05, K.sage]); place(1, 1.05, 9.7, 0, nightstand); place(1, 3.15, 9.7, 0, nightstand);
+  place(1, 4.98, 10.55, 270, wardrobe, [1.5, 0.5, 1.8, K.white]); place(1, 4.92, 12.3, 270, desk, [1.4, 0.65]); place(1, 4.2, 12.3, 90, officeChair); place(1, 2.1, 11.4, 0, rug, [2.4, 2.4, K.clay, K.linen], NC);
+  // Slaapkamer 5: bed against the north wall, turned 90 degrees left (head to the north)
+  place(1, 10.9, 10.55, 0, bed, [1.6, 2.05, K.navy]); place(1, 9.6, 9.7, 0, nightstand); place(1, 12.2, 9.7, 0, nightstand);
+  place(1, 8.1, 10.9, 90, wardrobe, [1.5, 0.5, 1.8, K.white]); place(1, 10.9, 11.3, 0, rug, [2.6, 2.2, K.mustard, K.linen], NC); place(1, 8.55, 11.9, 0, plant, [1.0]);
+  // Overloop
+  place(1, 6.3, 4.06, 0, art, [1.3, 0.8, K.clay, 1.7], NC);
+  // Berging
+  place(1, 10.35, 4.36, 0, builtIn, [0.8, 2.35, 0.6]); place(1, 9.56, 4.4, 0, chimneyShaft, [0.55]); place(1, 9.56, 4.4, 0, flueStack, [], { layer: 'roof', noCol: true, noBlob: true }); place(1, 11.48, 4.31, 0, closetIsland, [1.35, 0.5, 0.95]);
+  place(1, 10.35, 7.04, 180, builtIn, [0.8, 2.35, 0.6]); place(1, 11.5, 7.09, 180, closetIsland, [1.3, 0.5, 0.95]);
+  place(1, 12.4, 5.7, 270, bench, [1.2]); place(1, 11.0, 5.7, 0, rug, [3.0, 1.0, K.sage, K.linen], NC);
+  // Badkamer
+  place(1, 5.85, 10.0, 0, shower, [0.9, 0.9]); place(1, 5.8, 11.2, 90, toilet); place(1, 7.46, 10.6, 270, vanity, [1.2]); place(1, 6.5, 12.3, 0, bathtub, [1.7, 0.78]); place(1, 6.5, 10.9, 0, rug, [0.9, 0.6, K.blue, K.cream]);
+}
+
+'use strict';
+/* ================= app: movement, camera, UI ================= */
+const R = 0.22, EYE = 1.62;
+let WARM = 0; const LIGHT0 = { sky: LIGHT.sky.slice(), gnd: LIGHT.gnd.slice(), sunC: LIGHT.sunC.slice() };
+const S = { plot: '2', finish: 'listing', mapFull: null, mode: 'walk', view: 'whole', x: 7.35, z: 12.6, y: 0, yaw: 0, pitch: 0, bob: 0, orbit: { yaw: 0.55, pitch: 0.62, r: 34, tx: 4.5, ty: 1.5, tz: 5 }, started: false };
+const keys = {}; let joy = { x: 0, y: 0 }, lockOn = false;
+const $ = id => document.getElementById(id);
+
+function collide(x, z, feet) {
+  for (const c of COL) {
+    if (c.fin && c.fin !== (S.finish === 'reno' ? 'B' : 'A')) continue;
+    if (c.plot && c.plot !== S.plot) continue;
+    if (c.y1 < feet + 0.25 || c.y0 > feet + 1.5) continue;
+    if (c.y0 > H1 - 0.05 && feet < H1 - 0.6) continue; // upper-floor objects only matter once you are (nearly) up there
+    const cx = Math.max(c.x0, Math.min(x, c.x1)), cz = Math.max(c.z0, Math.min(z, c.z1)), dx = x - cx, dz = z - cz;
+    if (dx * dx + dz * dz < R * R) return true;
+  }
+  return false;
+}
+function rampAt(x, z, feet) {
+  for (const s of STAIRS) if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) {
+    const t = Math.max(0, Math.min(1, (x - s.a) / (s.b - s.a))), h = s.base + t * s.rise;
+    if (Math.abs(h - feet) < 1.3) return h;
+  }
+  return null;
+}
+function blocked(x, z, feet) {
+  if (Math.abs(x) > 45 || z < -35 || z > 45) return true;
+  if (collide(x, z, feet)) return true;
+  if (feet > 1.4 && rampAt(x, z, feet) === null && ceilH(x, z) < 1.75) return true;
+  return false;
+}
+function groundAt(x, z, feet) { const r = rampAt(x, z, feet); return r !== null ? r : (feet > 1.4 ? H1 : 0); }
+const levelOf = () => S.y > 1.4 ? 1 : 0;
+
+function nearestFree(x, z, feet) {
+  if (!blocked(x, z, feet)) return [x, z];
+  for (let r = 0.1; r < 3; r += 0.1) for (let a = 0; a < 6.283; a += 0.4) { const nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r; if (!blocked(nx, nz, feet)) return [nx, nz]; }
+  return [x, z];
+}
+function teleport(x, z, level, yaw) {
+  const feet = level ? H1 : 0, p = nearestFree(x, z, feet);
+  S.x = p[0]; S.z = p[1]; S.y = feet; if (yaw !== undefined) S.yaw = yaw; S.pitch = 0; setMode('walk');
+}
+
+function update(dt) {
+  if (S.mode !== 'walk' || !S.started) return;
+  if (keys.ArrowLeft || keys.KeyQ) S.yaw += 1.8 * dt; if (keys.ArrowRight || keys.KeyE) S.yaw -= 1.8 * dt;
+  let mv = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + (-joy.y), st = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
+  const mag = Math.hypot(mv, st); if (mag > 1) { mv /= mag; st /= mag; }
+  const sp = (keys.ShiftLeft || keys.ShiftRight ? 3.4 : 1.8) * dt;
+  const f = [-Math.sin(S.yaw), -Math.cos(S.yaw)], r = [Math.cos(S.yaw), -Math.sin(S.yaw)];
+  const dx = (f[0] * mv + r[0] * st) * sp, dz = (f[1] * mv + r[1] * st) * sp, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.08));
+  for (let i = 0; i < n; i++) {
+    const nx = S.x + dx / n; if (!blocked(nx, S.z, S.y)) S.x = nx;
+    const nz = S.z + dz / n; if (!blocked(S.x, nz, S.y)) S.z = nz;
+    S.y += (groundAt(S.x, S.z, S.y) - S.y) * Math.min(1, dt * 14 / n);
+  }
+  S.y += (groundAt(S.x, S.z, S.y) - S.y) * Math.min(1, dt * 8);
+  S.bob += Math.hypot(dx, dz) * 5.5;
+}
+
+/* ---------- render ---------- */
+let canvas, W = 1, Hh = 1;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); W = canvas.clientWidth; Hh = canvas.clientHeight;
+  canvas.width = Math.max(2, Math.round(W * dpr)); canvas.height = Math.max(2, Math.round(Hh * dpr)); gl.viewport(0, 0, canvas.width, canvas.height);
+}
+function visible(layer) {
+  if (layer === 'ring') return S.mode === 'walk';
+  if (layer === 'roofN') return S.plot === '2' && visible('roof'); if (layer === 'roofO') return S.plot === '1' && visible('roof');
+  if (layer === 'upperN') return S.plot === '2' && visible('upper'); if (layer === 'upperO') return S.plot === '1' && visible('upper');
+  if (layer === 'furnA') return S.finish === 'listing'; if (layer === 'furnB') return S.finish === 'reno';
+  if (layer === 'floorA') return S.finish === 'listing'; if (layer === 'floorB') return S.finish === 'reno';
+  if (layer === 'upperA') return S.finish === 'listing' && visible('upper'); if (layer === 'upperB') return S.finish === 'reno' && visible('upper');
+  if (S.mode === 'walk' || S.view === 'whole' || S.view === 'plot') return true;
+  if (layer === 'roof' || layer === 'aroof') return false;
+  if (S.view === 'ground' && (layer === 'upper' || layer === 'slab')) return false;
+  return true;
+}
+function render() {
+  const asp = canvas.width / canvas.height; let vp, cam;
+  if (S.mode === 'walk') {
+    const bob = Math.sin(S.bob) * 0.018, eye = [S.x, S.y + EYE + bob, S.z];
+    const V = mat.mul(mat.rotX(-S.pitch), mat.mul(mat.rotY(-S.yaw), mat.trans(-eye[0], -eye[1], -eye[2])));
+    vp = mat.mul(mat.persp(1.22, asp, 0.05, 600), V); cam = eye;
+  } else {
+    const o = S.orbit, cp = Math.cos(o.pitch), eye = [o.tx + o.r * cp * Math.sin(o.yaw), o.ty + o.r * Math.sin(o.pitch), o.tz + o.r * cp * Math.cos(o.yaw)];
+    vp = mat.mul(mat.persp(0.8, asp, 0.5, 400), mat.lookAt(eye, [o.tx, o.ty, o.tz], [0, 1, 0])); cam = eye;
+  }
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  LIGHT.head = S.mode === 'walk' ? 0.2 : 0.05;
+  { const inLR = S.finish === 'reno' && S.mode === 'walk' && S.y < 1 && S.x > 5.0 && S.x < 13.2 && S.z > -0.3 && S.z < 7.8;
+    WARM += ((inLR ? 1 : 0) - WARM) * 0.06; const m = (a, b) => a.map((v, i) => v + (b[i] - v) * WARM);
+    LIGHT.sky = m(LIGHT0.sky, [0.78, 0.64, 0.5]); LIGHT.gnd = m(LIGHT0.gnd, [0.5, 0.37, 0.26]); LIGHT.sunC = m(LIGHT0.sunC, [0.26, 0.17, 0.09]);
+    LIGHT.head = LIGHT.head + 0.06 * WARM; }
+  drawScene(vp, cam, visible);
+}
+
+/* ---------- minimap ---------- */
+let mapCv, mapCtx; const MAPH_B = { x0: -8.9, z0: -4.5, x1: 13.4, z1: 14.9 }, MAPP_B = { x0: -13.8, z0: -9.2, x1: 25.9, z1: 26.2 };
+const OUTN = () => new Set(['Outside', ...ROOMS.filter(r => r[4] === 1).map(r => r[1])]);
+let _outn = null; const isOut = n => (_outn || (_outn = OUTN())).has(n);
+const mapFull = () => S.mapFull === null ? isOut(roomAt(levelOf(), S.x, S.z)) && levelOf() === 0 : S.mapFull;
+function mapXf() { const MAPB = mapFull() ? MAPP_B : MAPH_B; const w = mapCv.width, h = mapCv.height, s = Math.min(w / (MAPB.x1 - MAPB.x0), h / (MAPB.z1 - MAPB.z0)); return { s, ox: (w - s * (MAPB.x1 - MAPB.x0)) / 2 - MAPB.x0 * s, oz: (h - s * (MAPB.z1 - MAPB.z0)) / 2 - MAPB.z0 * s }; }
+function drawMap() {
+  const g = mapCtx, w = mapCv.width, h = mapCv.height, t = mapXf(), lv = levelOf(), cs = getComputedStyle(document.documentElement);
+  g.clearRect(0, 0, w, h);
+  const full = mapFull(); $('mapTog').textContent = full ? 'House' : 'Plot';
+  if (full && lv === 0) {
+    g.fillStyle = 'rgba(70,130,60,.16)'; g.beginPath(); g.moveTo(PLOT.x0 * t.s + t.ox, PLOT.z0 * t.s + t.oz); g.lineTo(PLOT.x1 * t.s + t.ox, PLOT.z0 * t.s + t.oz); g.lineTo(PLOT.x1 * t.s + t.ox, zSouth(PLOT.x1) * t.s + t.oz); g.lineTo(PLOT.x0 * t.s + t.ox, zSouth(PLOT.x0) * t.s + t.oz); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(70,130,60,.5)'; for (const r of MAPH) g.fillRect(r[0] * t.s + t.ox, r[1] * t.s + t.oz, (r[2] - r[0]) * t.s, (r[3] - r[1]) * t.s);
+    for (const q of MAPT) { g.fillStyle = q[3]; g.globalAlpha = 0.7; g.beginPath(); g.arc(q[0] * t.s + t.ox, q[1] * t.s + t.oz, q[2] * t.s, 0, 6.283); g.fill(); } g.globalAlpha = 1;
+  }
+  g.lineCap = 'round'; g.strokeStyle = cs.getPropertyValue('--map-line').trim() || '#333'; g.lineWidth = Math.max(1.2, t.s * 0.22);
+  g.beginPath(); for (const m of MAPW[lv]) { g.moveTo(m[0] * t.s + t.ox, m[1] * t.s + t.oz); g.lineTo(m[2] * t.s + t.ox, m[3] * t.s + t.oz); } g.stroke();
+  const px = S.x * t.s + t.ox, pz = S.z * t.s + t.oz;
+  g.fillStyle = cs.getPropertyValue('--accent').trim() || '#c0733c';
+  g.globalAlpha = 0.28; g.beginPath(); g.moveTo(px, pz); g.arc(px, pz, t.s * 2.6, -S.yaw - Math.PI / 2 - 0.55, -S.yaw - Math.PI / 2 + 0.55); g.closePath(); g.fill(); g.globalAlpha = 1;
+  g.beginPath(); g.arc(px, pz, Math.max(3, t.s * 0.32), 0, 6.283); g.fill();
+}
+
+/* ---------- UI ---------- */
+function setMode(m) {
+  S.mode = m; document.body.dataset.mode = m;
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  if (document.pointerLockElement && m !== 'walk') document.exitPointerLock();
+  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
+  if (typeof planMode === 'function') planMode(m);
+}
+const HOME = { tx: 4.5, ty: 1.5, tz: 5, r: 34, yaw: 0.55, pitch: 0.62 };
+const PRESETS = { over: HOME, living: { tx: 9.2, ty: 1.2, tz: 2.2, r: 11, yaw: 0.35, pitch: 0.85, view: 'ground' }, stair: { tx: 11.3, ty: 1.4, tz: 8.4, r: 7, yaw: -0.6, pitch: 0.8, view: 'ground' }, top: { tx: 6.5, ty: 0, tz: 6.7, r: 26, yaw: 0, pitch: 1.5, view: 'upper' }, dorm: { tx: 6.5, ty: 4.0, tz: 13, r: 19, yaw: 0.35, pitch: 0.42, view: 'whole' } };
+let goal = null;
+function flyTo(o) { goal = { tx: o.tx, ty: o.ty, tz: o.tz, r: o.r, yaw: o.yaw, pitch: o.pitch }; }
+function camStep(dt) {
+  const O = S.orbit;
+  if (S.mode !== 'doll') return;
+  if (goal) { const k = Math.min(1, dt * 6); let done = true;
+    for (const f in goal) { let d = goal[f] - O[f]; if (f === 'yaw') d = Math.atan2(Math.sin(d), Math.cos(d)); O[f] += d * k; if (Math.abs(d) > 0.01) done = false; }
+    if (done) { Object.assign(O, goal); goal = null; } }
+  const mv = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), st = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  if (mv || st) { goal = null; const sp = O.r * 0.55 * dt * (keys.ShiftLeft ? 2.5 : 1); O.tx += (-Math.sin(O.yaw) * mv + Math.cos(O.yaw) * st) * sp; O.tz += (-Math.cos(O.yaw) * mv - Math.sin(O.yaw) * st) * sp; }
+  if (keys.KeyQ) { goal = null; O.yaw += 1.4 * dt; } if (keys.KeyE) { goal = null; O.yaw -= 1.4 * dt; }
+  if (keys.Equal || keys.NumpadAdd) { goal = null; O.r = Math.max(2.5, O.r * (1 - 1.2 * dt)); } if (keys.Minus || keys.NumpadSubtract) { goal = null; O.r = Math.min(110, O.r * (1 + 1.2 * dt)); }
+  if (keys.KeyR || keys.PageUp) { goal = null; O.ty = Math.min(12, O.ty + 3 * dt); } if (keys.KeyF || keys.PageDown) { goal = null; O.ty = Math.max(-1, O.ty - 3 * dt); }
+  O.tx = Math.max(-25, Math.min(30, O.tx)); O.tz = Math.max(-20, Math.min(30, O.tz));
+}
+function roomBox(r) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9, area = 0; for (const q of r[2]) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[2]); d = Math.max(d, q[3]); area += (q[2] - q[0]) * (q[3] - q[1]); } return { x0: a, z0: b, x1: c, z1: d, area }; }
+const fm = v => v.toFixed(2).replace('.', ',') + ' m';
+function focusRoom(i) {
+  const r = ROOMS[+i], info = $('roomInfo'); if (!r) { info.hidden = true; return; }
+  const B = roomBox(r), w = B.x1 - B.x0, d = B.z1 - B.z0, lv = r[0];
+  S.started = true; hideIntro(); setView(lv ? 'upper' : 'ground');
+  flyTo({ tx: (B.x0 + B.x1) / 2, ty: lv ? H1 : 0, tz: (B.z0 + B.z1) / 2, r: Math.max(4.2, Math.max(w, d) * 1.5 + 2.2), yaw: 0, pitch: 1.38 });
+  info.hidden = false; info.innerHTML = '<b>' + r[1] + '</b><br>' + fm(w) + ' breed (oost–west) × ' + fm(d) + ' diep (noord–zuid)<br>ca. ' + B.area.toFixed(1).replace('.', ',') + ' m² vloer · noord is boven';
+}
+function navBtn(n) {
+  const O = S.orbit; goal = null;
+  if (n === 'rl') O.yaw += 0.35; else if (n === 'rr') O.yaw -= 0.35; else if (n === 'in') O.r = Math.max(2.5, O.r * 0.8); else if (n === 'out') O.r = Math.min(110, O.r * 1.25);
+  else if (n === 'up') O.ty = Math.min(12, O.ty + 0.8); else if (n === 'dn') O.ty = Math.max(-1, O.ty - 0.8); else if (n === 'reset') { setView('whole'); flyTo(HOME); }
+}
+function setView(v) {
+  const wasPlot = S.view === 'plot'; S.view = v; setMode('doll');
+  if (v === 'plot') Object.assign(S.orbit, { tx: 6, ty: 0, tz: 8.5, r: 62 });
+  else if (wasPlot) Object.assign(S.orbit, { tx: 4.5, ty: 1.5, tz: 5, r: 34 });
+  goal = null;
+}
+let lastRoom = '';
+function hud() {
+  const lv = levelOf(), room = S.mode === 'walk' ? roomAt(lv, S.x, S.z) : '';
+  if (room !== lastRoom) { lastRoom = room; $('roomName').textContent = room || 'Overview'; }
+  $('lv').textContent = S.mode === 'walk' ? (isOut(room) ? 'GARDEN' : lv ? 'UPSTAIRS' : 'GROUND FLOOR') : 'DOLLHOUSE';
+}
+function initUI() {
+  const sel = $('goto');
+  const groups = [['Ground floor', 0, false], ['Upstairs', 1, false], ['Garden', 0, true]];
+  for (const [label, lv, gd] of groups) {
+    const og = document.createElement('optgroup'); og.label = label;
+    ROOMS.forEach((r, i) => { if (r[0] === lv && !!r[4] === gd) { const o = document.createElement('option'); o.value = i; o.textContent = r[1]; og.appendChild(o); } });
+    sel.appendChild(og);
+  }
+  sel.addEventListener('change', () => { if (sel.value === '') return; const r = ROOMS[+sel.value]; S.started = true; hideIntro(); teleport(r[3][0], r[3][1], r[0], r[3][2]); sel.value = ''; sel.blur(); });
+  document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => { if (b.dataset.m === 'doll') setView(S.view); else if (b.dataset.m === 'plan') { S.started = true; hideIntro(); setMode('plan'); } else setMode('walk'); }));
+  document.querySelectorAll('#presetSeg button').forEach(b => b.addEventListener('click', () => { const p = PRESETS[b.dataset.p]; S.started = true; hideIntro(); setView(p.view || 'whole'); flyTo(p); }));
+  { const sel = $('roomSel'); sel.innerHTML = '<option value="">Kies een kamer…</option>' + ['Begane grond', 'Boven'].map((g, lv) => '<optgroup label="' + g + '">' + ROOMS.map((r, i) => r[0] === lv && !/^(Tuin|Terras|Voortuin|Zuidtuin|Oprit)/i.test(r[1]) ? '<option value="' + i + '">' + r[1] + '</option>' : '').join('') + '</optgroup>').join('');
+    sel.addEventListener('change', () => focusRoom(sel.value)); }
+  document.querySelectorAll('#nav [data-n]').forEach(b => b.addEventListener('click', () => navBtn(b.dataset.n)));
+  document.querySelectorAll('#viewSeg button').forEach(b => b.addEventListener('click', () => setView(b.dataset.v)));
+  $('btnG').addEventListener('click', () => { S.started = true; hideIntro(); teleport(7.35, 12.6, 0, 0); });
+  $('btnU').addEventListener('click', () => { S.started = true; hideIntro(); teleport(5.5, 8.9, 1, 0); });
+  $('btnO').addEventListener('click', () => { S.started = true; hideIntro(); teleport(7.35, 19.5, 0, 0); });
+  $('btnLook').addEventListener('click', () => { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} });
+  document.addEventListener('pointerlockchange', () => { lockOn = document.pointerLockElement === canvas; document.body.classList.toggle('locked', lockOn); });
+  $('goWalk').addEventListener('click', () => { S.started = true; hideIntro(); teleport(7.35, 12.6, 0, 0); });
+  $('goDoll').addEventListener('click', () => { S.started = true; hideIntro(); setView('whole'); });
+  if (!window.matchMedia('(pointer:fine)').matches) document.body.classList.add('touch');
+  $('plotSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.plot = b.dataset.pl; PS.cache = {}; for (const x of $('plotSeg').children) x.classList.toggle('on', x === b); if (typeof planDraw === 'function' && S.mode === 'plan') planDraw(); });
+  $('finishSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.finish = b.dataset.f; for (const x of $('finishSeg').children) x.classList.toggle('on', x === b); });
+  $('mapTog').addEventListener('click', e => { S.mapFull = !mapFull(); e.stopPropagation(); });
+  $('mapTog').addEventListener('pointerdown', e => e.stopPropagation());
+  mapCv.addEventListener('pointerdown', e => {
+    const r = mapCv.getBoundingClientRect(), t = mapXf(), mx = (e.clientX - r.left) * mapCv.width / r.width, mz = (e.clientY - r.top) * mapCv.height / r.height;
+    teleport((mx - t.ox) / t.s, (mz - t.oz) / t.s, levelOf(), S.yaw); e.preventDefault(); e.stopPropagation();
+  });
+}
+function hideIntro() { $('intro').hidden = true; }
+
+/* ---------- input ---------- */
+function initInput() {
+  addEventListener('keydown', e => { if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; keys[e.code] = true; if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (e.code === 'Home' && S.mode === 'doll') navBtn('reset'); if (e.code === 'KeyM') setMode(S.mode === 'walk' ? 'doll' : 'walk'); });
+  addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  const pts = new Map(); let panBtn = 0, look = null, joyId = null, joyO = null, pinch = null;
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (S.mode === 'walk' && e.pointerType === 'touch' && e.clientX < canvas.clientWidth * 0.4 && joyId === null) { joyId = e.pointerId; joyO = [e.clientX, e.clientY]; const j = $('stick'); j.hidden = false; j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; $('knob').style.transform = 'translate(0,0)'; return; }
+    if (pts.size === 2 && S.mode === 'doll') { const a = [...pts.values()]; pinch = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); }
+    look = e.pointerId; panBtn = (e.button === 2 || e.button === 1 || e.shiftKey) ? 1 : 0; goal = null;
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = pts.get(e.pointerId); if (!p) { if (lockOn) lookBy(e.movementX, e.movementY); return; }
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+    if (e.pointerId === joyId) { const jx = e.clientX - joyO[0], jy = e.clientY - joyO[1], m = Math.min(1, Math.hypot(jx, jy) / 50), a = Math.atan2(jy, jx); joy.x = Math.cos(a) * m; joy.y = Math.sin(a) * m; $('knob').style.transform = `translate(${Math.cos(a) * m * 36}px,${Math.sin(a) * m * 36}px)`; return; }
+    if (S.mode === 'walk') { lookBy(lockOn ? e.movementX : dx, lockOn ? e.movementY : dy); }
+    else if (pts.size === 2 && pinch) { const a = [...pts.values()], d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); S.orbit.r = Math.max(2.5, Math.min(110, S.orbit.r * pinch / d)); pinch = d; orbitPan(dx / 2, dy / 2); }
+    else if (panBtn) orbitPan(dx, dy);
+    else { S.orbit.yaw -= dx * 0.006; S.orbit.pitch = Math.max(0.05, Math.min(1.52, S.orbit.pitch + dy * 0.006)); }
+  });
+  const up = e => { pts.delete(e.pointerId); if (e.pointerId === joyId) { joyId = null; joy.x = joy.y = 0; $('stick').hidden = true; } if (pts.size < 2) pinch = null; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', e => { if (S.mode === 'doll') { S.orbit.r = Math.max(2.5, Math.min(110, S.orbit.r * (1 + Math.sign(e.deltaY) * 0.08))); goal = null; e.preventDefault(); } }, { passive: false });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+}
+function orbitPan(dx, dy) { const O = S.orbit, k = O.r * 0.0012, sp = Math.max(0.3, Math.sin(O.pitch)); O.tx += (-Math.cos(O.yaw) * dx - Math.sin(O.yaw) * dy / sp) * k; O.tz += (Math.sin(O.yaw) * dx - Math.cos(O.yaw) * dy / sp) * k; O.tx = Math.max(-25, Math.min(30, O.tx)); O.tz = Math.max(-20, Math.min(30, O.tz)); }
+function lookBy(dx, dy) { S.yaw -= dx * 0.0035; S.pitch = Math.max(-1.25, Math.min(1.25, S.pitch - dy * 0.0035)); }
+
+/* ---------- boot ---------- */
+function boot() {
+  canvas = $('gl'); mapCv = $('map'); mapCtx = mapCv.getContext('2d');
+  try { initGL(canvas); } catch (err) { $('fatal').hidden = false; $('fatal').textContent = String(err.message || err); return; }
+  buildHouse(); furnish(); buildSite(); buildDetail(); finalize(); initUI(); initPlan(); initInput(); resize(); addEventListener('resize', resize); setMode('doll');
+  let last = performance.now(), mf = 0;
+  (function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!S.started) S.orbit.yaw += dt * 0.1; if (S.mode !== 'plan') { update(dt); camStep(dt); render(); } hud(); if ((mf++ & 3) === 0 && S.mode === 'walk') drawMap();
+    requestAnimationFrame(loop);
+  })(last);
+  window.HOUSE = { S, blocked, groundAt, teleport, setView, setMode, COL, STAIRS, ROOMS, roomAt, H1, ceilH, nearestFree };
+}
+addEventListener('DOMContentLoaded', boot);
+
+'use strict';
+/* ================= site: garden, plot boundary, sheds, kas, trees =================
+   Plot measured from the site plan: 1 m = 39.5 px, house NW corner at px (557,740). */
+const PX = (px, py) => [(px - 557) / 39.5, (py - 740) / 39.5];
+const PLOT = { x0: -13.0, z0: -8.4, x1: 25.1 };
+const PATHS = [[-1.9, 13.4, 5.8, 14.85],            // south of the house, terrace corner -> front path
+  [-1.9, 1.15, -0.9, 3.3], [-10.4, 1.15, -0.9, 2.15],   // west of the house -> south side of annex + shed
+  [-10.4, -3.4, -9.4, 2.15], [-10.4, -3.4, -6.1, -2.3],  // round the garden shed (west + north)
+  [-7.25, -5.1, -6.25, -2.3], [-7.25, -5.1, 2.5, -4.2],   // north side of the annex
+  [1.9, -5.1, 2.5, -3.9],                                 // joins the north lane at the annex door
+  [0.2, -7.2, 3.0, -4.2]];                                // paved bin area (kliko's)
+const inPath = (x, z, m = 0.35) => PATHS.some(p => x > p[0] - m && x < p[2] + m && z > p[1] - m && z < p[3] + m);
+const zSouth = x => 25.4 - 2.0 * (x + 13) / 38.1;
+const MAPH = [], MAPT = []; // minimap: hedge rects, tree dots
+const SC = {
+  dg: hexc(0x35623a), mg: hexc(0x5a8a4a), lg: hexc(0x7fa65a), or: hexc(0xd8652a), or2: hexc(0xe8903c), rd: hexc(0x8e2f2a), rd2: hexc(0xb04a35),
+  gg: hexc(0x7f9b82), gg2: hexc(0x93ad8f), ol: hexc(0x8a9a52), bur: hexc(0x7a3b3a), wh: hexc(0xe9e6da), pk: hexc(0xd9a0c0), lil: hexc(0xa98ac4), ivy: hexc(0x2f5a2e), ivy2: hexc(0x477a39)
+};
+
+function hedgeB(w, d, h) { box(0, 0, 0, w, h, d, [1, 1, 1], { tex: 'hedge', ao: 0.85 }); }
+function shrub(r, c1, c2, flat = 0.8) {
+  const q = rnd(Math.floor(r * 997 + c1[0] * 313));
+  ball(0, r * 0.62, 0, r, c1, 8, { sy: flat });
+  for (let i = 0; i < 4; i++) { const a = q() * 6.283; ball(Math.cos(a) * r * 0.55, r * (0.5 + q() * 0.35), Math.sin(a) * r * 0.55, r * 0.62, i % 2 ? c2 : c1, 7, { sy: flat + 0.05 }); }
+}
+function tree2(h, c1, c2, trunk = 0x5b4636) {
+  cyl(0, 0, 0, 0.17, h * 0.5, hexc(trunk), 7, { r2: 0.1 });
+  const q = rnd(Math.floor(h * 131 + c1[0] * 977 + c1[1] * 313));
+  for (let i = 0; i < 8; i++) ball((q() - 0.5) * h * 0.5, h * (0.5 + q() * 0.42), (q() - 0.5) * h * 0.5, h * (0.17 + q() * 0.08), i % 2 ? c1 : c2, 8);
+}
+function pleached(h = 3.6, leaf = SC.lg, leaf2 = SC.mg) {
+  cyl(0, 0, 0, 0.1, h - 0.6, hexc(0x9c917f), 7, { r2: 0.07 });
+  const q = rnd(Math.floor(h * 71));
+  for (let i = 0; i < 7; i++) ball((q() - 0.5) * 2.0, h - 0.35 + q() * 0.25, (q() - 0.5) * 2.0, 0.85 + q() * 0.3, i % 2 ? leaf : leaf2, 7, { sy: 0.42 });
+}
+function ivyPatch(w, d) {
+  const q = rnd(Math.floor(w * 91 + d * 17));
+  for (let i = 0; i < Math.ceil(w * d * 3); i++) ball((q() - 0.5) * w, 0.1, (q() - 0.5) * d, 0.22 + q() * 0.25, q() < 0.5 ? SC.ivy : SC.ivy2, 6, { sy: 0.55 });
+}
+function flowerBed(x0, z0, x1, z1, n, seed) {
+  const q = rnd(seed), cs = [SC.wh, SC.pk, SC.lil, SC.mg];
+  for (let i = 0; i < n; i++) { const x = x0 + q() * (x1 - x0), z = z0 + q() * (z1 - z0); ball(x, 0.2, z, 0.18 + q() * 0.14, cs[i % 4], 6, { sy: 0.8, layer: 'site' }); }
+}
+
+function buildSite() {
+  LAYER = 'site';
+  const SO = { layer: 'site' }, NC2 = { layer: 'site', noCol: true, noBlob: true }, W = [1, 1, 1];
+  const flat = (x0, z0, x1, z1, y, tex, col = W) => quadXZ(x0, z0, x1, z1, y, col, { tex, layer: 'site' });
+
+  /* ---- ground surfaces ---- */
+  flat(-13, -8.4, 8.7, -4.05, -0.012, 'bark');            // north bed
+  flat(15.5, -8.4, 25.1, -3.9, -0.012, 'bark');           // north-east bed
+  flat(-10.8, 1.3, -8.15, 20, -0.012, 'bark');            // west strip
+  flat(-8.15, 1.0, -0.9, 3.2, -0.012, 'bark');
+  flat(20.7, 13.9, 25.1, 17.7, -0.012, 'bark');           // flower bed (soil)
+  flat(-12.95, -6.1, -5.9, -0.4, -0.008, 'gravel');       // gravel by the kas + sheds
+  flat(13.15, 1.3, 14.25, 13.2, -0.012, 'gravel', [1, 0.86, 0.8]); // gravel strip along the east wall
+  quadXZ(25.8, -12, 29.4, 28, -0.03, [0.3, 0.3, 0.32], { layer: 'site' });         // street in front of the house
+  flat(1.85, -3.9, 25.9, 0, -0.02, 'stone');              // paving north
+  flat(8.7, -8.4, 15.5, -3.9, -0.02, 'stone');
+  flat(5.8, 13.9, 20.4, 14.85, -0.02, 'stone');           // front path
+  flat(19.8, 14.85, 25.9, 22.9, -0.02, 'stone');
+  flat(-8.0, 3.3, -0.15, 13.4, -0.02, 'stone');           // terrace
+  /* ---- extra walking paths (stone) as marked by the owner: round the annex + garden shed, link terrace <-> front path, bin area ---- */
+  for (const [x0, z0, x1, z1] of PATHS) flat(x0, z0, x1, z1, -0.004, 'stone');
+  boxAB(-6.8, 0, 4.2, -2.5, 0.07, 11.1, W, { layer: 'site', tex: 'deck', ao: 1 });  // wooden deck
+  boxAB(-12.8, 0, 20.1, -9.3, 0.06, 23.9, W, { layer: 'site', tex: 'deck', ao: 1 }); // deck under the overkapping
+
+  /* ---- hedges from the plan (px rects) ---- */
+  const HP = [[695,698,770,735],[872,698,945,735],[1082,740,1120,835],[1085,1178,1120,1275],[1135,1240,1265,1275],[1163,738,1295,775],
+    [762,1328,812,1393],[870,1328,945,1393],[1298,1328,1335,1600],[240,870,478,905],[240,1068,275,1270],[240,1240,485,1275]];
+  for (const r of HP) {
+    const a = PX(r[0], r[1]), b = PX(r[2], r[3]), w = Math.max(0.55, b[0] - a[0]), d = Math.max(0.55, b[1] - a[1]);
+    place(0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0, hedgeB, [w, d, 1.2], { layer: 'site', noBlob: true });
+    MAPH.push([(a[0] + b[0]) / 2 - w / 2, (a[1] + b[1]) / 2 - d / 2, (a[0] + b[0]) / 2 + w / 2, (a[1] + b[1]) / 2 + d / 2]);
+  }
+
+  /* ---- plot boundary: tall hedges outside the plot line, with colliders ---- */
+  const T = 0.7, BH = 2.1;
+  const bx = (cx, cz, w, d) => { place(0, cx, cz, 0, hedgeB, [w, d, BH], { layer: 'site', noBlob: true, noCol: true }); COL.push({ x0: cx - w / 2, z0: cz - d / 2, x1: cx + w / 2, z1: cz + d / 2, y0: 0, y1: BH }); };
+  bx(6.05, PLOT.z0 - T / 2, 39.6, T); bx(PLOT.x0 - T / 2, 8.25, T, 34.8); /* east (front) hedge with two driveway openings where the paving meets the road */
+  for (const [za, zb] of [[-9.15, -3.9], [0, 14.85], [22.9, 23.65]]) bx(PLOT.x1 + T / 2, (za + zb) / 2, T, zb - za);
+  place(0, 6.05, (25.4 + 23.4) / 2 + T / 2, 3.0, hedgeB, [38.8, T, BH], { layer: 'site', noBlob: true, noCol: true });
+  for (let x = PLOT.x0 - 0.5; x < PLOT.x1 + 0.5; x += 1.5) { const zs = zSouth(Math.min(x + 1.5, PLOT.x1)); COL.push({ x0: x, z0: zs + 0.05, x1: x + 1.5, z1: zs + 1.8, y0: 0, y1: BH }); }
+  MAPH.push([PLOT.x0 - T, PLOT.z0 - T, PLOT.x1 + T, PLOT.z0]); // (north strip, only used for map extents)
+
+  /* ---- shrubs & trees from the plan ---- */
+  const addCol = (x, z, r, h) => COL.push({ x0: x - r, z0: z - r, x1: x + r, z1: z + r, y0: 0, y1: h });
+  const put = (px, py, kind) => {
+    const [x, z] = PX(px, py);
+    if (kind === 'dg') { place(0, x, z, 0, shrub, [0.95, SC.dg, SC.mg], NC2); addCol(x, z, 0.4, 1.5); MAPT.push([x, z, 0.9, '#4f8a4a']); }
+    else if (kind === 'or') { place(0, x, z, 0, shrub, [0.62, SC.or, SC.or2], NC2); addCol(x, z, 0.4, 1.0); MAPT.push([x, z, 0.6, '#d8652a']); }
+    else if (kind === 'rd') { place(0, x, z, 0, tree2, [3.4, SC.rd, SC.rd2], NC2); addCol(x, z, 0.2, 3); MAPT.push([x, z, 1.2, '#a04030']); }
+    else if (kind === 'gg') { place(0, x, z, 0, tree2, [3.6, SC.gg, SC.gg2], NC2); addCol(x, z, 0.2, 3); MAPT.push([x, z, 1.2, '#7f9b82']); }
+    else if (kind === 'ot') { place(0, x, z, 0, tree2, [4.4, SC.or, SC.or2, 0x4a3a30], NC2); addCol(x, z, 0.2, 3); MAPT.push([x, z, 1.4, '#d8652a']); }
+    else if (kind === 'wh') { place(0, x, z, 0, shrub, [0.42, SC.wh, SC.lg], NC2); addCol(x, z, 0.3, 0.8); }
+  };
+  for (const p of [[1500,810],[1500,930],[1500,1075],[1500,1220],[1195,440],[1495,440],[1200,545],[1340,550],[1480,550],[75,447],[80,535],[170,550],[565,445],[860,445],[1070,705],[540,1275]]) put(p[0], p[1], 'dg');
+  for (const p of [[310,935],[432,935],[310,1105],[437,1105],[303,1320],[470,1320],[687,1460],[980,1460],[1390,1250]]) put(p[0], p[1], 'or');
+  for (const p of [[110,930],[110,1130],[110,1400]]) put(p[0], p[1], 'ot');
+  for (const p of [[430,1660],[630,1650],[815,1650]]) put(p[0], p[1], 'rd');
+  for (const p of [[990,1650],[1130,1640],[1280,1640]]) put(p[0], p[1], 'gg');
+  for (const p of [[1100,895],[1100,1040],[1100,1115]]) put(p[0], p[1], 'wh');
+  flowerBed(20.9, 14.1, 24.9, 17.5, 38, 5);
+  /* pleached plane trees round the terrace, as in the photos */
+  for (const [x, z] of [[-8.6, 4.4], [-8.6, 8.4], [-8.6, 12.2], [-3.4, 3.0], [-1.0, 12.2], [8.0, 16.8], [11.5, 16.8]]) { place(0, x, z, 0, pleached, [3.6], NC2); addCol(x, z, 0.14, 3); MAPT.push([x, z, 1.0, '#8fb35a']); }
+  /* perennials in the beds */
+  { const q = rnd(2024), cs = [[SC.ol, SC.mg], [SC.bur, SC.rd2], [SC.mg, SC.lg], [SC.ol, SC.lg]];
+    const inShed = (x, z) => x > -12.3 && x < -7 && z < -5.6, inGrav = (x, z) => x < -5.5 && z > -6.2;
+    for (let x = -12.4; x < 8.4; x += 1.25 + q() * 1.1) { const z = -7.9 + q() * 3.2; if (inShed(x, z) || inGrav(x, z) || inPath(x, z)) continue; const c = cs[Math.floor(q() * 4)], r = 0.38 + q() * 0.3; place(0, x, z, 0, shrub, [r, c[0], c[1]], NC2); }
+    for (let x = 15.9; x < 24.6; x += 1.2 + q() * 1.0) { const z = -7.9 + q() * 3.4; const c = cs[Math.floor(q() * 4)], r = 0.38 + q() * 0.3; place(0, x, z, 0, shrub, [r, c[0], c[1]], NC2); }
+    for (let z = 2; z < 19.6; z += 1.5 + q() * 1.2) { const x = -10.5 + q() * 2.2, c = cs[Math.floor(q() * 4)]; if (inPath(x, z)) continue; place(0, x, z, 0, shrub, [0.4 + q() * 0.25, c[0], c[1]], NC2); }
+  }
+  /* tall trees outside the plot, for a leafy surround */
+  { const q = rnd(99), cs = [[SC.dg, SC.mg], [SC.mg, SC.lg], [SC.dg, SC.lg], [SC.gg, SC.mg]];
+    const ring = (x, z) => { const h = 7 + q() * 5, c = cs[Math.floor(q() * 4)]; place(0, x, z, 0, tree2, [h, c[0], c[1]], { layer: 'ring', noCol: true, noBlob: true }); };
+    for (let x = -22; x <= 34; x += 5 + q() * 2) { ring(x + q() * 2, -13 - q() * 5); ring(x + q() * 2, 29 + q() * 5 - (x - 6) * 0.03); }
+    for (let z = -9; z <= 26; z += 5 + q() * 2) { ring(-18 - q() * 5, z + q() * 2); ring(30 + q() * 5, z + q() * 2); }
+  }
+
+  /* ---- front path lights ---- */
+  for (let x = 9.5; x <= 19; x += 2.4) { place(0, x, 15.4, 0, () => { cyl(0, 0, 0, 0.035, 0.55, K.dgrey, 6); ball(0, 0.62, 0, 0.09, [1, 0.92, 0.7], 6, { cull: 2 }); }, [], NC2); }
+
+  /* ---- terrace: dining set on the deck ---- */
+  place(0, -4.65, 7.2, 0, table, [1.8, 0.9, 0.75, K.walnut]);
+  for (const [x, z, r] of [[-5.1, 6.5, 0], [-4.2, 6.5, 0], [-5.1, 7.9, 180], [-4.2, 7.9, 180], [-5.85, 7.2, 90], [-3.45, 7.2, 270]]) place(0, x, z, r, chair, [K.dgrey, K.grey]);
+  place(0, -3.4, 10.3, 90, bench, [1.4]); place(0, -6.0, 5.0, 0, plant, [1.0]); place(0, -3.2, 4.8, 0, plant, [1.2]);
+  /* ---- overkapping (west): posts, flat roof, table ---- */
+  for (const [x, z] of [[-12.7, 20.2], [-9.4, 20.2], [-12.7, 23.8], [-9.4, 23.8]]) { boxAB(x - 0.07, 0, z - 0.07, x + 0.07, 2.5, z + 0.07, K.dgrey, { layer: 'site', ao: 1 }); COL.push({ x0: x - 0.07, z0: z - 0.07, x1: x + 0.07, z1: z + 0.07, y0: 0, y1: 2.5 }); }
+  slabBox(-13.0, 19.9, -9.1, 24.1, 2.5, 2.58, 'aroof');
+  place(0, -11.0, 22.0, 0, table, [1.3, 0.8, 0.75, K.oak]); place(0, -11.6, 22.0, 90, chair, [K.dgrey, K.grey]); place(0, -10.4, 22.0, 270, chair, [K.dgrey, K.grey]); place(0, -9.7, 23.4, 0, plant, [1.0]);
+  for (const [x0, z0, x1, z1] of [[-12.8, 20.1, -9.3, 23.9]]) MAPH.push([x0, z0, x1, z1]);
+
+  buildSheds();
+  buildKas();
+  buildCars();
+}
+
+/* ---------- the small annex shed (barn doors, pitched roof) + the second shed + the kas ---------- */
+function gableRoof(x0, x1, z0, z1, yE, yR, over) {
+  const cx = (x0 + x1) / 2, e0 = x0 - over, e1 = x1 + over, ze0 = z0 - over, ze1 = z1 + over, s = (yR - yE) / (cx - x0), yo = yE - over * s;
+  const out = hexc(0x232427), inn = hexc(0xcfc3ae), o = { layer: 'aroof' };
+  const L = [[e0, yo, ze0], [e0, yo, ze1], [cx, yR, ze1], [cx, yR, ze0]], R = [[e1, yo, ze1], [e1, yo, ze0], [cx, yR, ze0], [cx, yR, ze1]];
+  for (const P of [L, R]) { Q(P, [P === L ? -s : s, 1, 0], [out, out, out, out], { layer: 'aroof', cull: 1 }); Q(P, [P === L ? -s : s, 1, 0], [inn, inn, inn, inn], { layer: 'aroof', cull: -1, tex: 'timber' }); }
+  for (const z of [z0, z1]) { const n = [0, 0, z === z0 ? -1 : 1]; Q([[x0, yE, z], [x1, yE, z], [cx, yR, z]], n, [W3, W3, W3], { layer: 'ground', tex: 'timber' }); }
+  // fascia boards
+  boxAB(e0 - 0.02, yo - 0.12, ze0, e0 + 0.03, yo + 0.04, ze1, hexc(0x3a2c22), { layer: 'aroof', ao: 1 }); boxAB(e1 - 0.03, yo - 0.12, ze0, e1 + 0.02, yo + 0.04, ze1, hexc(0x3a2c22), { layer: 'aroof', ao: 1 });
+}
+const W3 = [1, 1, 1];
+/* ---------- cars (low-poly): local +z = front, length along z ---------- */
+function car(L, W, H, col, o = {}) {
+  const gc = 0.17, bl = o.belt || H * 0.57, wr = o.wheel || 0.31, GL = hexc(0x1a222c), BK = hexc(0x16171a), CH = hexc(0xc7ccd2);
+  const cl = o.cabin || L * 0.5, cz = o.cabinZ !== undefined ? o.cabinZ : -L * 0.04, cw = W - 0.2;
+  box(0, gc, 0, W, bl - gc, L, col, { ao: 0.9 });                                   // lower body
+  box(0, bl - 0.02, L * 0.19, W - 0.06, 0.05, L * 0.3, col, { ao: 0.9 });          // bonnet shoulder
+  box(0, bl, cz, cw, H - bl, cl, GL, { ao: 0.9 });                                  // glasshouse
+  box(0, H - 0.05, cz + (o.roofShift || 0), cw + 0.02, 0.06, cl - 0.12, o.roof || col, { ao: 0.9 }); // roof panel
+  for (const sz of [-1, 1]) for (const sx of [-1, 1]) box(sx * (cw / 2), bl, cz + sz * (cl / 2 - 0.04), 0.07, H - bl - 0.02, 0.09, col, { ao: 0.9 });  // pillars
+  box(0, gc - 0.03, L / 2 - 0.1, W + 0.02, 0.2, 0.2, BK, { ao: 1 }); box(0, gc - 0.03, -L / 2 + 0.1, W + 0.02, 0.2, 0.2, BK, { ao: 1 }); // bumpers
+  box(0, bl - 0.22, L / 2 + 0.002, W * 0.45, 0.14, 0.02, o.grille || BK, { ao: 1 });  // grille
+  for (const sx of [-1, 1]) { box(sx * (W / 2 - 0.2), bl - 0.18, L / 2 + 0.004, 0.3, 0.1, 0.03, hexc(0xf3f1e6), { cull: GLOW }); box(sx * (W / 2 - 0.16), bl - 0.12, -L / 2 - 0.004, 0.3, 0.1, 0.03, hexc(0xc4261d), { cull: GLOW }); }
+  if (o.rails) for (const sx of [-1, 1]) box(sx * (cw / 2 - 0.02), H, cz, 0.04, 0.05, cl - 0.2, CH, { ao: 1 });
+  const wb = L * 0.34;
+  for (const sz of [-1, 1]) for (const sx of [-1, 1]) { box(sx * (W / 2 - 0.02), 0, sz * wb, 0.24, wr * 2, wr * 2, BK, { ao: 0.9 }); box(sx * (W / 2 + 0.01), wr - 0.11, sz * wb, 0.02, 0.22, 0.22, CH, { ao: 1 }); }
+}
+function kliko(col, lid) {
+  /* wheelie bin; local +z = front/handle side */
+  box(0, 0.08, 0, 0.5, 0.78, 0.58, col, { ao: 0.9 }); box(0, 0.86, 0, 0.55, 0.06, 0.62, lid, { ao: 0.9 });
+  box(0, 0.8, 0.31, 0.3, 0.03, 0.03, hexc(0x2a2a2a), { ao: 1 });
+  for (const sx of [-1, 1]) box(sx * 0.27, 0, -0.2, 0.05, 0.16, 0.16, hexc(0x1a1a1a), { ao: 1 });
+}
+
+function buildCars() {
+  const co = { layer: 'site' };
+  /* bin area on the paving north of the annex */
+  place(0, 0.95, -6.3, 0, kliko, [hexc(0x6b6f74), hexc(0x55595e)], co); place(0, 1.7, -6.3, 0, kliko, [hexc(0x4c8a3c), hexc(0x3d7030)], co); place(0, 2.45, -6.3, 0, kliko, [hexc(0xd9892b), hexc(0xb86f1e)], co);
+  /* big stone notch off the north lane (x 8.7-15.5, z -8.4..-3.9): two cars side by side, reversed in, nose towards the lane */
+  place(0, 13.2, -5.85, 0, car, [4.69, 1.89, 1.66, hexc(0x3c3f45), { belt: 0.96, wheel: 0.35, cabin: 2.5, cabinZ: -0.2, rails: true, roof: hexc(0x2e3136) }], co);   // Audi Q5, dark grey
+  place(0, 10.2, -6.05, 0, car, [4.26, 1.81, 1.56, hexc(0xbcc0c5), { belt: 0.9, wheel: 0.33, cabin: 2.3, cabinZ: -0.12, roof: hexc(0xe9ebed) }], co);               // VW ID.3, light grey
+  /* front drive (street side): one car, reversed in, nose towards the street */
+  place(0, 22.4, 20.3, 90, car, [3.7, 1.74, 1.46, hexc(0xf4f4f1), { belt: 0.86, wheel: 0.27, cabin: 1.9, cabinZ: -0.1 }], co);   // Toyota Aygo X, white
+}
+
+function buildSheds() {
+  LAYER = 'ground';
+  /* small annex berging: gable roof + two barn-door leaves swung open */
+  gableRoof(-8.65, -6.13, -2.1, 1.1, 2.6, 3.45, 0.28);
+  const leaf = (x, side) => {
+    boxAB(x - 0.02, 0, -3.0, x + 0.02, 2.05, -2.22, [0.92, 0.88, 0.84], { layer: 'ground', tex: 'timber', ao: 1 });
+    for (const y of [0.35, 1.0, 1.7]) boxAB(x - 0.035 + side * 0.0, y, -3.0, x + 0.035, y + 0.09, -2.3, hexc(0x6a7078), { layer: 'ground', ao: 1 });
+    COL.push({ x0: x - 0.05, z0: -3.0, x1: x + 0.05, z1: -2.22, y0: 0, y1: 2.05 });
+  };
+  leaf(-8.25, -1); leaf(-6.53, 1);
+  boxAB(-8.39, 0, -2.6, -7.39, 0.01, -2.2, [0.5, 0.5, 0.5], { layer: 'site', tex: 'stone', ao: 1 });
+
+  /* second shed (north): flat roof, door + two windows facing the kas */
+  const G = { col: [1, 1, 1], tex: 'timberG', h: 2.3, plan: 'garden' }, x0 = -11.6, x1 = -7.6, z0 = -8.1, z1 = -6.2;
+  wall(0, 'x', z1, x0, x1, 0.14, [Wn(-10.7, 0.6, 1.2, 0.7), D(-9.6, 0.9), Wn(-8.4, 1.1, 1.0, 0.9)], G);
+  wall(0, 'x', z0, x0, x1, 0.14, [], G); wall(0, 'z', x0, z0, z1, 0.14, [], G); wall(0, 'z', x1, z0, z1, 0.14, [], G);
+  quadXZ(x0, z0, x1, z1, 0.012, W3, { tex: 'deck', layer: 'ground' });
+  slabBox(x0 - 0.2, z0 - 0.25, x1 + 0.2, z1 + 0.25, 2.3, 2.4, 'aroof');
+  place(0, -9.9, -7.85, 0, shelf, [2.2, 1.8, 0.4]); place(0, -11.2, -7.5, 0, crates); place(0, -11.2, -6.9, 0, crates); place(0, -8.0, -7.6, 0, wheelbarrow);
+  place(0, -8.4, -6.7, 0, table, [0.9, 0.5, 0.9, K.oak]);
+  place(0, -8.55, -6.62, 90, plant, [0.6]);
+  ivyAt2(-9.6, -5.85, 3.8, 0.7); ivyAt2(-7.39, -2.0, 0.8, 0.5);
+}
+
+function buildKas() {
+  LAYER = 'site';
+  const x0 = -12.9, x1 = -10.6, z0 = -4.2, z1 = -1.3, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hE = 1.75, hR = 2.5, fr = hexc(0x8d939a), gc = [0.72, 0.86, 0.9];
+  const o = { layer: 'site', ao: 1 }, doorZ = cz, dw = 0.46;
+  const glass = (P, n) => Q(P, n, [gc, gc, gc, gc], { tex: 'glass', layer: 'site' });
+  // glass walls (east wall has a door gap)
+  glass([[x0, 0.12, z1], [x1, 0.12, z1], [x1, hE, z1], [x0, hE, z1]], [0, 0, 1]);
+  glass([[x1, 0.12, z0], [x0, 0.12, z0], [x0, hE, z0], [x1, hE, z0]], [0, 0, -1]);
+  glass([[x0, 0.12, z0], [x0, 0.12, z1], [x0, hE, z1], [x0, hE, z0]], [-1, 0, 0]);
+  glass([[x1, 0.12, z1], [x1, 0.12, doorZ + dw], [x1, hE, doorZ + dw], [x1, hE, z1]], [1, 0, 0]);
+  glass([[x1, 0.12, doorZ - dw], [x1, 0.12, z0], [x1, hE, z0], [x1, hE, doorZ - dw]], [1, 0, 0]);
+  glass([[x1, hE - 0.3, doorZ + dw], [x1, hE - 0.3, doorZ - dw], [x1, hE, doorZ - dw], [x1, hE, doorZ + dw]], [1, 0, 0]);
+  // gables + roof panes
+  glass([[x0, hE, z1], [x1, hE, z1], [cx, hR, z1]], [0, 0, 1]); glass([[x1, hE, z0], [x0, hE, z0], [cx, hR, z0]], [0, 0, -1]);
+  glass([[x0, hE, z0], [x0, hE, z1], [cx, hR, z1], [cx, hR, z0]], [-0.5, 1, 0]); glass([[x1, hE, z1], [x1, hE, z0], [cx, hR, z0], [cx, hR, z1]], [0.5, 1, 0]);
+  // frame: base rail, corner + mid posts, eaves, ridge
+  { const bc = hexc(0x5d6168); boxAB(x0 - 0.02, 0, z0 - 0.02, x1 + 0.02, 0.14, z0 + 0.03, bc, o); boxAB(x0 - 0.02, 0, z1 - 0.03, x1 + 0.02, 0.14, z1 + 0.02, bc, o); boxAB(x0 - 0.02, 0, z0, x0 + 0.03, 0.14, z1, bc, o); boxAB(x1 - 0.03, 0, z0, x1 + 0.02, 0.14, z1, bc, o); }
+  const posts = [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [x0, cz], [x1, doorZ - dw], [x1, doorZ + dw], [cx, z0], [cx, z1], [x0, (z0 + cz) / 2], [x0, (z1 + cz) / 2]];
+  for (const [x, z] of posts) boxAB(x - 0.025, 0, z - 0.025, x + 0.025, hE, z + 0.025, fr, o);
+  for (const z of [z0, z1]) boxAB(x0, hE - 0.025, z - 0.02, x1, hE + 0.025, z + 0.02, fr, o);
+  for (const x of [x0, x1]) boxAB(x - 0.02, hE - 0.025, z0, x + 0.02, hE + 0.025, z1, fr, o);
+  boxAB(cx - 0.03, hR - 0.03, z0, cx + 0.03, hR + 0.03, z1, fr, o);
+  const ang = Math.atan2(hR - hE, cx - x0), L = Math.hypot(cx - x0, hR - hE);
+  for (const z of [z0, (z0 + cz) / 2, cz, (z1 + cz) / 2, z1]) {
+    push(x0, hE, z, 0, 0, ang); box(L / 2, -0.015, 0, L, 0.03, 0.04, fr, o); pop();
+    push(x1, hE, z, 0, 0, Math.PI - ang); box(L / 2, -0.015, 0, L, 0.03, 0.04, fr, o); pop();
+  }
+  // colliders (glass walls, door gap east)
+  const cw = (a, b, c, d) => COL.push({ x0: a, z0: b, x1: c, z1: d, y0: 0, y1: hE });
+  cw(x0 - 0.03, z0 - 0.03, x1 + 0.03, z0 + 0.03); cw(x0 - 0.03, z1 - 0.03, x1 + 0.03, z1 + 0.03); cw(x0 - 0.03, z0, x0 + 0.03, z1);
+  cw(x1 - 0.03, z0, x1 + 0.03, doorZ - dw); cw(x1 - 0.03, doorZ + dw, x1 + 0.03, z1);
+  // inside: gravel floor, potting bench with pots, wheelbarrow, watering can, pots and ivy outside
+  quadXZ(x0, z0, x1, z1, 0.004, [0.9, 0.88, 0.84], { tex: 'gravel', layer: 'site' });
+  place(0, x0 + 0.27, cz - 0.1, 0, () => { box(0, 0.78, 0, 0.45, 0.04, 1.9, K.walnut, { ao: 1 }); for (const sz of [-1, 1]) box(0, 0, sz * 0.88, 0.4, 0.78, 0.04, K.walnut, { ao: 1 }); box(0, 0.25, 0, 0.4, 0.03, 1.8, K.walnut, { ao: 1 }); }, [], { layer: 'site' });
+  for (let i = 0; i < 5; i++) place(0, x0 + 0.27, cz - 0.8 + i * 0.4, 0, () => { cyl(0, 0.82, 0, 0.09, 0.12, K.clay, 8, { r2: 0.07 }); ball(0, 1.02, 0, 0.12 + (i % 2) * 0.03, i % 2 ? SC.mg : SC.lg, 6); }, [], NC);
+  place(0, cx + 0.1, z0 + 0.42, 90, wheelbarrow, [], { layer: 'site' });
+  place(0, x1 - 0.3, z1 - 0.28, 0, () => { cyl(0, 0, 0, 0.14, 0.22, K.clay, 8, { r2: 0.1 }); cyl(0.4, 0, 0, 0.1, 0.18, K.clay, 8, { r2: 0.08 }); ball(0, 0.36, 0, 0.18, SC.mg, 6); }, [], NC);
+  place(0, x1 - 0.2, z0 + 0.2, 0, () => { cyl(0, 0, 0, 0.17, 0.2, K.clay, 8, { r2: 0.12 }); ball(0, 0.38, 0, 0.2, SC.lg, 6); }, [], NC);
+  ivyAt2(cx, z0 - 0.4, 2.6, 0.8); ivyAt2(x0 - 0.2, cz, 0.7, 3.2); ivyAt2(x1 + 0.3, z1 + 0.3, 1.4, 1.0); ivyAt2(x1 + 0.35, z0 - 0.2, 1.0, 1.0);
+  // the large tree behind the kas, canopy overhead
+  place(0, -11.0, -5.3, 0, tree2, [8.5, SC.dg, SC.mg], { layer: 'site', noCol: true, noBlob: true });
+  COL.push({ x0: -11.2, z0: -5.5, x1: -10.8, z1: -5.1, y0: 0, y1: 3 });
+  place(0, -6.2, -4.7, 0, tree2, [7.5, SC.mg, SC.lg], { layer: 'site', noCol: true, noBlob: true });
+  COL.push({ x0: -6.4, z0: -4.9, x1: -6.0, z1: -4.5, y0: 0, y1: 3 });
+  for (const [a, b, c, d] of [[x0, z0, x1, z0], [x0, z1, x1, z1], [x0, z0, x0, z1], [x1, z0, x1, doorZ - dw], [x1, doorZ + dw, x1, z1]]) MAPW[0].push([a, b, c, d]);
+}
+function ivyAt2(x, z, w, d) { LAYER = 'site'; push(x, 0, z); ivyPatch(w, d); pop(); }
+
+'use strict';
+/* ============ details taken from the listing photos: ceilings, accent walls, skylight over the vide ============ */
+const CEILY = H1 + 2.6;
+const ACC = { yellow: [0.92, 0.74, 0.12], ochre: [0.86, 0.64, 0.14], bluegrey: [0.64, 0.72, 0.82], oak: [0.84, 0.64, 0.42] };
+function panel(level, axis, c, off, a0, a1, y0, y1, col, o = {}) {
+  const yb = level ? H1 : 0, layer = level ? 'upper' : 'ground', Yb = yb + y0, Yt = yb + y1, s = off > 0 ? 1 : -1, p = c + off, cc = [col, col, col, col];
+  if (axis === 'x') Q([[a0, Yb, p], [a1, Yb, p], [a1, Yt, p], [a0, Yt, p]], [0, 0, s], cc, { layer, ...o });
+  else Q([[p, Yb, a0], [p, Yb, a1], [p, Yt, a1], [p, Yt, a0]], [s, 0, 0], cc, { layer, ...o });
+}
+function buildDetail() {
+  /* flat coffered ceiling over the landing; the sloping roof planes meet it at the knee-height line */
+  LAYER = 'aroof';
+  quadXZ(2.5, 2.5, 10.5, 10.93, CEILY - 0.05, CEILC, { layer: 'aroof', down: true, tex: 'coffer' });
+  /* round skylight above the vide */
+  cyl(5.87, CEILY - 0.05, 6.7, 1.05, 0.05, hexc(0xe9e6df), 32, { ao: 1, layer: 'aroof' });
+  cyl(5.87, CEILY - 0.07, 6.7, 0.92, 0.03, [1, 1, 0.97], 32, { cull: GLOW, layer: 'aroof' });
+
+  /* accent walls (colours as in the photos) */
+  panel(0, 'z', 5.32, -0.082, 0.2, 3.85, 0, 2.6, ACC.yellow);                       // keuken, glossy yellow
+  panel(0, 'z', 0, 0.153, 10.1, 12.7, 0.85, 2.3, ACC.ochre);                        // slaapkamer headboard wall
+  panel(0, 'z', 13, -0.153, 9.4, 10.15, 0, 2.6, ACC.bluegrey); panel(0, 'z', 13, -0.153, 12.05, 13.3, 0, 2.6, ACC.bluegrey);   // werkkamer (gap for window)
+  panel(0, 'z', 13, -0.153, 10.15, 12.05, 0, 0.8, ACC.bluegrey); panel(0, 'z', 13, -0.153, 10.15, 12.05, 2.3, 2.6, ACC.bluegrey);
+  panel(0, 'x', 9.28, 0.082, 8.6, 12.9, 0, 2.6, ACC.bluegrey);
+  panel(0, 'z', 3.87, 0.082, 10.55, 13.3, 0, 2.05, ACC.oak);                          // badkamer wood wall
+  panel(1, 'z', 5.28, -0.082, 1.5, 3.4, 0.8, 2.0, ACC.ochre);                       // slaapkamer 1 headboard
+  panel(1, 'z', 3.65, 0.082, 5.2, 8.3, 0, 2.6, ACC.yellow);                         // landing
+
+  /* white-framed glass double doors (photo 2): gang <-> keuken and gang <-> woonkamer */
+  const glassDoors = (c, a, b, h) => {
+    const o = { ao: 1, layer: 'ground' }, f = 0.05, m = (a + b) / 2, gc = [0.72, 0.84, 0.94];
+    const B = (z0, z1, y0, y1) => boxAB(c - 0.04, y0, z0, c + 0.04, y1, z1, FRAME, o);
+    B(a, a + f, 0, h); B(b - f, b, 0, h); B(m - 0.03, m + 0.03, 0, h); B(a, b, h - f, h); B(a, b, 0, 0.04);
+    for (const [z0, z1] of [[a + f, m - 0.03], [m + 0.03, b - f]]) B(z0, z1, h * 0.62, h * 0.62 + 0.03);
+    Q([[c, 0.04, a + f], [c, 0.04, b - f], [c, h - f, b - f], [c, h - f, a + f]], [1, 0, 0], [gc, gc, gc, gc], { tex: 'glass', layer: 'ground' });
+  };
+  const glassDoorsX = (c, a, b, h) => {
+    const o = { ao: 1, layer: 'ground' }, f = 0.05, m = (a + b) / 2, gc = [0.72, 0.84, 0.94];
+    const B = (x0, x1, y0, y1) => boxAB(x0, y0, c - 0.04, x1, y1, c + 0.04, FRAME, o);
+    B(a, a + f, 0, h); B(b - f, b, 0, h); B(m - 0.03, m + 0.03, 0, h); B(a, b, h - f, h); B(a, b, 0, 0.04);
+    for (const [x0, x1] of [[a + f, m - 0.03], [m + 0.03, b - f]]) B(x0, x1, h * 0.62, h * 0.62 + 0.03);
+    Q([[a + f, 0.04, c], [b - f, 0.04, c], [b - f, h - f, c], [a + f, h - f, c]], [0, 0, 1], [gc, gc, gc, gc], { tex: 'glass', layer: 'ground' });
+  };
+  glassDoors(3.74, 5.75, 7.55, 2.2); glassDoorsX(4.04, 6.2, 8.2, 2.2); glassDoorsX(9.28, 6.33, 8.28, 2.2);
+
+  /* timber cladding on the dakkapel front, with a gap for the window */
+  const T = { tex: 'timber' }, TC = [1, 1, 1];
+  panel(1, 'z', DORM.x0, -0.065, DORM.z0, 4.75, 1.1, DORM.h, TC, T); panel(1, 'z', DORM.x0, -0.065, 7.85, DORM.z1, 1.1, DORM.h, TC, T);
+  panel(1, 'z', DORM.x0, -0.065, 4.75, 7.85, 1.1, 1.4, TC, T); panel(1, 'z', DORM.x0, -0.065, 4.75, 7.85, 2.2, DORM.h, TC, T);
+  /* dakkapel 2.0: cladding between and above the three windows */
+  { const T = { tex: 'timber', layer: 'upperN' }, c = DORM2.z1, WN = [[3.15, 5.05], [5.78, 7.28], [8.05, 9.85]], solid = [[DORM2.x0, 3.15], [5.05, 5.78], [7.28, 8.05], [9.85, DORM2.x1]];
+    for (const [a, b] of solid) panel(1, 'x', c, 0.065, a, b, 0.7, DORM2.h, TC, T);
+    for (const [a, b] of WN) panel(1, 'x', c, 0.065, a, b, 2.0, DORM2.h, TC, T);
+    panel(1, 'x', c, 0.065, 5.78, 7.28, 0.7, 0.85, TC, T); }
+}
+
+/* ================= Plattegrond: lege 2D-plattegrond met muur-tot-muur maten ================= */
+const R4 = v => Math.round(v * 1e4) / 1e4;
+/* partitions that the model leaves short near the eaves are carried through to the outer wall in the plan ('ext'); 'virt' lines only separate rooms that are open to each other */
+const PLANX = [
+  [{ axis: 'z', c: 3.19, s0: 9.28, s1: 10.4, t: 0.004, kind: 'virt' }, { axis: 'x', c: 8.4, s0: 0, s1: 1.2, t: 0.004, kind: 'virt' },
+   { axis: 'z', c: 9.0, s0: 7.4, s1: 8.4, t: 0.004, kind: 'virt' }, { axis: 'x', c: 8.4, s0: 9.0, s1: 10.9, t: 0.004, kind: 'virt' }],
+  [{ axis: 'x', c: 4.0, s0: 0, s1: 1.25 }, { axis: 'x', c: 4.0, s0: 11.72, s1: 13 }, { axis: 'z', c: 5.28, s0: 0, s1: 1.42 }, { axis: 'x', c: 8.5, s0: 0, s1: 0.28 },
+   { axis: 'x', c: 9.45, s0: 0, s1: 0.6 }, { axis: 'x', c: 9.45, s0: 11.72, s1: 13 }, { axis: 'z', c: 5.3, s0: 12.7, s1: 13.43 }, { axis: 'z', c: 7.77, s0: 12.7, s1: 13.43 },
+   { axis: 'x', c: 7.4, s0: 11.72, s1: 13 }].map(w => ({ t: 0.12, kind: 'ext', ...w })),
+].map((L, level) => L.map(w => ({ level, ops: [], ...w })));
+const planWalls = level => PLAN.walls.filter(w => w.level === level && w.kind !== 'garden' && (!w.plot || w.plot === S.plot)).concat(PLANX[level]);
+function planRects(level) {
+  const W = planWalls(level);
+  const raw = W.map(w => w.axis === 'x' ? { x0: w.s0, z0: w.c - w.t / 2, x1: w.s1, z1: w.c + w.t / 2, w } : { x0: w.c - w.t / 2, z0: w.s0, x1: w.c + w.t / 2, z1: w.s1, w });
+  const inside = (x, z, skip) => W.some(v => v !== skip && (v.axis === 'x' ? (x >= v.s0 - 1e-6 && x <= v.s1 + 1e-6 && Math.abs(z - v.c) <= v.t / 2 + 1e-6) : (z >= v.s0 - 1e-6 && z <= v.s1 + 1e-6 && Math.abs(x - v.c) <= v.t / 2 + 1e-6)));
+  return raw.map(r => {
+    const w = r.w, h = w.t / 2; let a = w.s0, b = w.s1;
+    const P = s => w.axis === 'x' ? [s, w.c] : [w.c, s];
+    if (inside(...P(a), w)) a -= h; if (inside(...P(b), w)) b += h;
+    const o = w.axis === 'x' ? { x0: a, z0: w.c - h, x1: b, z1: w.c + h } : { x0: w.c - h, z0: a, x1: w.c + h, z1: b };
+    return { ...o, w, dormer: w.kind === 'dormer', virt: w.kind === 'virt' };
+  });
+}
+const HR = 1.5, HRD = (HR - 0.35) / 0.9;   /* hip roof: height above the floor = 0.35 + 0.9 * distance to the eaves */
+function planRegions(level) {
+  const rects = planRects(level), solid = rects.filter(r => !r.dormer);
+  const xs = new Set(), zs = new Set(); let ax0 = 1e9, ax1 = -1e9, az0 = 1e9, az1 = -1e9;
+  for (const r of solid) { xs.add(R4(r.x0)); xs.add(R4(r.x1)); zs.add(R4(r.z0)); zs.add(R4(r.z1)); ax0 = Math.min(ax0, r.x0); ax1 = Math.max(ax1, r.x1); az0 = Math.min(az0, r.z0); az1 = Math.max(az1, r.z1); }
+  const holes = level ? PLAN.holes : [];
+  for (const h of holes) { xs.add(R4(h[0])); xs.add(R4(h[2])); zs.add(R4(h[1])); zs.add(R4(h[3])); }
+  if (level) for (const v of [HRD, RW - HRD, DORM.x0, DORM.x1, ...(S.plot === '2' ? [DORM2.x0, DORM2.x1] : [])]) xs.add(R4(v)); if (level) for (const v of [HRD, RD - HRD, DORM.z0, DORM.z1, ...(S.plot === '2' ? [DORM2.z0, DORM2.z1] : [])]) zs.add(R4(v));
+  xs.add(R4(ax0 - 1)); xs.add(R4(ax1 + 1)); zs.add(R4(az0 - 1)); zs.add(R4(az1 + 1));
+  const X = [...xs].sort((a, b) => a - b), Z = [...zs].sort((a, b) => a - b), nx = X.length - 1, nz = Z.length - 1;
+  const id = new Int32Array(nx * nz).fill(-2);   /* -2 = free, not yet assigned; -1 = solid */
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const cx = (X[i] + X[i + 1]) / 2, cz = (Z[j] + Z[j + 1]) / 2; if (solid.some(r => cx > r.x0 && cx < r.x1 && cz > r.z0 && cz < r.z1)) id[i * nz + j] = -1; }
+  const regs = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if (id[i * nz + j] === -2) {
+    const k = regs.length, cells = [], st = [[i, j]]; id[i * nz + j] = k; let out = false;
+    while (st.length) { const [a, b] = st.pop(); cells.push([a, b]); if (a === 0 || b === 0 || a === nx - 1 || b === nz - 1) out = true;
+      for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = a + da, d = b + db; if (c >= 0 && d >= 0 && c < nx && d < nz && id[c * nz + d] === -2) { id[c * nz + d] = k; st.push([c, d]); } } }
+    regs.push({ k, cells, out });
+  }
+  const out = [];
+  for (const g of regs) {
+    if (g.out) continue;
+    const inH = (cx, cz) => holes.some(h => cx > h[0] && cx < h[2] && cz > h[1] && cz < h[3]);
+    let area = 0, area15 = 0, best = null, ba = 0;
+    for (const [a, b] of g.cells) {
+      const cx = (X[a] + X[a + 1]) / 2, cz = (Z[b] + Z[b + 1]) / 2, ar = (X[a + 1] - X[a]) * (Z[b + 1] - Z[b]);
+      if (inH(cx, cz)) continue; area += ar; if (!level || ceilH(cx, cz) >= HR - 1e-9) area15 += ar; if (ar > ba) { ba = ar; best = [cx, cz]; }
+    }
+    if (area < 0.25 || !best) continue;
+    /* boundary loops (interior on the right, screen coordinates: x east, z south) */
+    const E = new Map(), add = (p, q) => { const key = R4(p[0]) + ',' + R4(p[1]); (E.get(key) || E.set(key, []).get(key)).push([p, q]); };
+    const inR = (a, b) => a >= 0 && b >= 0 && a < nx && b < nz && id[a * nz + b] === g.k;
+    for (const [a, b] of g.cells) {
+      if (!inR(a, b - 1)) add([X[a], Z[b]], [X[a + 1], Z[b]]);
+      if (!inR(a + 1, b)) add([X[a + 1], Z[b]], [X[a + 1], Z[b + 1]]);
+      if (!inR(a, b + 1)) add([X[a + 1], Z[b + 1]], [X[a], Z[b + 1]]);
+      if (!inR(a - 1, b)) add([X[a], Z[b + 1]], [X[a], Z[b]]);
+    }
+    const loops = [];
+    for (const list of E.values()) for (const e0 of list) if (!e0.used) {
+      const L = []; let e = e0;
+      while (e && !e.used) { e.used = true; L.push(e[0]); const nxt = E.get(R4(e[1][0]) + ',' + R4(e[1][1])); e = nxt && nxt.find(q => !q.used); }
+      if (L.length > 2) loops.push(L);
+    }
+    const simp = L => { let P = L.slice(), ch = true; while (ch) { ch = false; for (let i = 0; i < P.length; i++) { const p = P[(i + P.length - 1) % P.length], q = P[i], r = P[(i + 1) % P.length]; if (Math.abs((q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0])) < 1e-9) { P.splice(i, 1); ch = true; break; } } } return P; };
+    const polys = loops.map(simp), sa = P => P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + (p[0] * q[1] - q[0] * p[1]) / 2; }, 0);
+    polys.sort((a, b) => Math.abs(sa(b)) - Math.abs(sa(a)));
+    let nm = roomAt(level, best[0], best[1]);
+    if (!level && nm === 'Outside') nm = 'Kast onder trap';
+    if (!level && nm === 'Trap') nm = best[0] > 6 ? 'Trap bij gang' : 'Trap bij keuken';
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of polys[0]) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    let lp = best, ld = -1;
+    for (let x = x0 + 0.1; x <= x1; x += 0.15) for (let z = z0 + 0.1; z <= z1; z += 0.15) {
+      if (!inPoly(polys, x, z) || holes.some(h => x > h[0] && x < h[2] && z > h[1] && z < h[3])) continue; let d = 1e9;
+      for (const P of polys) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); d = Math.min(d, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t)); }
+      if (d > ld) { ld = d; lp = [x, z]; }
+    }
+    out.push({ level, name: nm, lp, area, area15, poly: polys, bbox: [x0, z0, x1, z1], pt: best, rect: polys[0].length === 4 });
+  }
+  return out;
+}
+
+/* ---------- plan view (SVG, redrawn with constant text size) ---------- */
+const PS = { level: 0, s: 40, ox: 0, oz: 0, w: 800, h: 600, moved: false, opt: { dims: true, open: true, names: true, grid: false, roof: true }, measure: false, A: null, B: null, hover: null, sel: null, cache: {}, ops: [] };
+const nl = (v, d = 2) => v.toFixed(d).replace('.', ',');
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const gP = id => document.getElementById(id);
+function planData(level) {
+  if (PS.cache[level]) return PS.cache[level];
+  const rects = planRects(level), regs = planRegions(level).filter(r => !(level === 0 && r.name === 'Tuinschuur'));
+  const solid = rects.filter(r => !r.dormer && !r.virt);
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const r of rects) { x0 = Math.min(x0, r.x0); x1 = Math.max(x1, r.x1); z0 = Math.min(z0, r.z0); z1 = Math.max(z1, r.z1); }
+  const main = solid.filter(r => r.w.t > 0.27); let mx0 = 1e9, mx1 = -1e9, mz0 = 1e9, mz1 = -1e9;
+  for (const r of main) { mx0 = Math.min(mx0, r.x0); mx1 = Math.max(mx1, r.x1); mz0 = Math.min(mz0, r.z0); mz1 = Math.max(mz1, r.z1); }
+  const D = { level, rects, regs, bbox: [x0, z0, Math.max(x1, mx1 + 1.6), Math.max(z1, 15.4)], main: [mx0, mz0, mx1, mz1] };
+  regs.forEach((r, i) => { r.id = level + '-' + i; r.edges = []; r.poly.forEach((P, pi) => P.forEach((p, i2) => { const q = P[(i2 + 1) % P.length], dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz); r.edges.push({ p, q, len, dx: dx / len, dz: dz / len, hole: pi > 0 }); })); });
+  return (PS.cache[level] = D);
+}
+const SIDE = e => e.dx > 0.5 ? 'noordwand' : e.dz > 0.5 ? 'oostwand' : e.dx < -0.5 ? 'zuidwand' : 'westwand';
+function planFit(bb, pad = 70) {
+  const w = PS.w, h = PS.h, s = Math.min((w - 2 * pad) / (bb[2] - bb[0]), (h - 2 * pad) / (bb[3] - bb[1]));
+  PS.s = s; PS.ox = (w - s * (bb[2] - bb[0])) / 2 - bb[0] * s; PS.oz = (h - s * (bb[3] - bb[1])) / 2 - bb[1] * s;
+}
+const pX = x => PS.ox + x * PS.s, pZ = z => PS.oz + z * PS.s;
+const toM = (px, pz) => [(px - PS.ox) / PS.s, (pz - PS.oz) / PS.s];
+let planRaf = 0; const planDraw = () => { if (!planRaf) planRaf = requestAnimationFrame(() => { planRaf = 0; planRender(); }); };
+function pathOf(r) { return r.poly.map(P => 'M' + P.map(p => pX(p[0]).toFixed(1) + ' ' + pZ(p[1]).toFixed(1)).join('L') + 'Z').join(''); }
+function lbl(x, y, t, cls, rot) { return `<text class="${cls}" x="${x.toFixed(1)}" y="${y.toFixed(1)}"${rot ? ` transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})"` : ''}>${esc(t)}</text>`; }
+function planRender() {
+  const svg = gP('planSvg'), D = planData(PS.level), s = PS.s, o = [], op = PS.opt, FS = 11.5;
+  const rectPx = (x0, z0, x1, z1, cls, extra = '') => `<rect class="${cls}" x="${pX(x0).toFixed(1)}" y="${pZ(z0).toFixed(1)}" width="${((x1 - x0) * s).toFixed(1)}" height="${((z1 - z0) * s).toFixed(1)}" ${extra}/>`;
+  o.push('<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" class="pl-hl"/></pattern></defs>');
+  if (op.grid) { const [a, b] = toM(0, 0), [c, d] = toM(PS.w, PS.h); for (let x = Math.ceil(a); x <= c; x++) o.push(`<line class="pl-grid" x1="${pX(x)}" y1="0" x2="${pX(x)}" y2="${PS.h}"/>`); for (let z = Math.ceil(b); z <= d; z++) o.push(`<line class="pl-grid" x1="0" y1="${pZ(z)}" x2="${PS.w}" y2="${pZ(z)}"/>`); }
+  for (const r of D.regs) o.push(`<path class="pl-floor${PS.sel === r.id ? ' sel' : ''}" fill-rule="evenodd" d="${pathOf(r)}"/>`);
+  if (PS.level) PLAN.holes.forEach((h, i) => o.push(rectPx(h[0], h[1], h[2], h[3], 'pl-hole'), lbl(pX((h[0] + h[2]) / 2), pZ((h[1] + h[3]) / 2) + 4, ['Vide', 'Trapgat', 'Trapgat'][i], 'pl-cap')));
+  else { const h = PLAN.holes[0]; o.push(rectPx(h[0], h[1], h[2], h[3], 'pl-ghost'), lbl(pX((h[0] + h[2]) / 2), pZ(h[1]) + 13, 'vide boven (open)', 'pl-cap')); }
+  for (const r of D.rects) { if (r.virt) { o.push(r.w.axis === 'x' ? `<line class="pl-virt" x1="${pX(r.x0)}" y1="${pZ(r.w.c)}" x2="${pX(r.x1)}" y2="${pZ(r.w.c)}"/>` : `<line class="pl-virt" x1="${pX(r.w.c)}" y1="${pZ(r.z0)}" x2="${pX(r.w.c)}" y2="${pZ(r.z1)}"/>`); continue; } o.push(rectPx(r.x0, r.z0, r.x1, r.z1, r.dormer ? 'pl-dorm' : 'pl-wall')); }
+  /* openings */
+  PS.ops = [];
+  for (const r of D.rects) { if (r.virt) continue; const w = r.w, h = w.t / 2; for (const q of w.ops) {
+    const a = q.c - q.w / 2, b = q.c + q.w / 2, door = !q.win && q.h <= 2.11 && q.sill === 0, kind = q.win ? 'Raam' : door ? 'Deur' : 'Opening';
+    const bx = w.axis === 'x' ? [a, w.c - h - 0.01, b, w.c + h + 0.01] : [w.c - h - 0.01, a, w.c + h + 0.01, b];
+    o.push(rectPx(...bx, 'pl-cut'));
+    const J = w.axis === 'x' ? [[a, a], [b, b]].map(([u]) => `<line class="pl-jamb" x1="${pX(u)}" y1="${pZ(w.c - h)}" x2="${pX(u)}" y2="${pZ(w.c + h)}"/>`) : [a, b].map(u => `<line class="pl-jamb" x1="${pX(w.c - h)}" y1="${pZ(u)}" x2="${pX(w.c + h)}" y2="${pZ(u)}"/>`);
+    o.push(...J);
+    const L = (off) => w.axis === 'x' ? `<line class="pl-glass" x1="${pX(a)}" y1="${pZ(w.c + off)}" x2="${pX(b)}" y2="${pZ(w.c + off)}"/>` : `<line class="pl-glass" x1="${pX(w.c + off)}" y1="${pZ(a)}" x2="${pX(w.c + off)}" y2="${pZ(b)}"/>`;
+    const lab = op.open && s > 24 && (b - a) * s > 24; if (q.win) o.push(L(-h * 0.55), L(0), L(h * 0.55)); else if (door && !lab) o.push(L(0));
+    PS.ops.push({ x0: bx[0], z0: bx[1], x1: bx[2], z1: bx[3], kind, q, w });
+    if (lab) { const cx = w.axis === 'x' ? q.c : w.c, cz = w.axis === 'x' ? w.c : q.c; o.push(w.axis === 'x' ? lbl(pX(cx), pZ(cz), nl(q.w), 'pl-op') : lbl(pX(cx), pZ(cz), nl(q.w), 'pl-op', -90)); }
+  } }
+  /* stairs */
+  if (!PS.level) for (const st of PLAN.stairs) {
+    o.push(rectPx(st.x0, st.z0, st.x1, st.z1, 'pl-stair'));
+    for (let i = 1; i < st.n; i++) { const x = Math.min(st.a, st.b) + i * Math.abs(st.b - st.a) / st.n; o.push(`<line class="pl-step" x1="${pX(x)}" y1="${pZ(st.z0)}" x2="${pX(x)}" y2="${pZ(st.z1)}"/>`); }
+    const cz = pZ((st.z0 + st.z1) / 2), xa = pX(st.a < st.b ? st.x0 + 0.15 : st.x1 - 0.15), xb = pX(st.a < st.b ? st.x1 - 0.15 : st.x0 + 0.15);
+    o.push(`<path class="pl-arrow" d="M${xa} ${cz}L${xb} ${cz}M${xb + (xb > xa ? -7 : 7)} ${cz - 5}L${xb} ${cz}L${xb + (xb > xa ? -7 : 7)} ${cz + 5}"/>`);
+  }
+  /* roof line */
+  if (PS.level && op.roof) { const P = [[HRD, HRD], [RW - HRD, HRD], [RW - HRD, RD - HRD], ...(S.plot === '2' ? [[DORM2.x1, RD - HRD], [DORM2.x1, DORM2.z0], [DORM2.x0, DORM2.z0], [DORM2.x0, RD - HRD]] : []), [HRD, RD - HRD], [HRD, DORM.z1], [DORM.x0, DORM.z1], [DORM.x0, DORM.z0], [HRD, DORM.z0]]; o.push(`<path class="pl-roof" d="M${P.map(p => pX(p[0]).toFixed(1) + ' ' + pZ(p[1]).toFixed(1)).join('L')}Z"/>`); }
+  if (!PS.level) o.push(lbl(pX(-5.935), pZ(1.55), '↑ 0,15 ↑', 'pl-dim'));
+  /* overkapping (outside) */
+  if (!PS.level) { const k = ROOMS.find(r => r[1] === 'Overkapping')[2][0]; o.push(rectPx(k[0], k[1], k[2], k[3], 'pl-ghost'), lbl(pX((k[0] + k[2]) / 2), pZ((k[1] + k[3]) / 2) + 4, 'overkapping', 'pl-cap')); if (op.dims) { o.push(lbl(pX((k[0] + k[2]) / 2), pZ(k[3]) + 12, nl(k[2] - k[0]), 'pl-dim'), lbl(pX(k[2]) + 8, pZ((k[1] + k[3]) / 2), nl(k[3] - k[1]), 'pl-dim', -90)); } }
+  /* room dims + names */
+  for (const r of D.regs) {
+    if (op.dims && !(/^Trap|^Kast/.test(r.name) && s < 70)) for (const e of r.edges) {
+      const t = nl(e.len), tw = t.length * 6.6 + 8, lp = e.len * s;
+      if (lp < tw + 4) continue;
+      const mx = (e.p[0] + e.q[0]) / 2, mz = (e.p[1] + e.q[1]) / 2, nx = -e.dz, nz = e.dx, off = 11 / s * (e.hole ? -1 : 1);
+      const x = pX(mx) + nx * 11 * (e.hole ? -1 : 1), y = pZ(mz) + nz * 11 * (e.hole ? -1 : 1);
+      o.push(Math.abs(e.dx) > 0.5 ? lbl(x, y, t, 'pl-dim') : lbl(x, y, t, 'pl-dim', -90));
+    }
+    if (op.names && !/^Trap|^Kast/.test(r.name)) { const w = r.bbox[2] - r.bbox[0], h = r.bbox[3] - r.bbox[1], nw = Math.max(r.name.length * 7.2, 60);
+      if (w * s > nw * (op.dims ? 1.25 : 0.9) && h * s > (op.dims ? 62 : 34)) o.push(lbl(pX(r.lp[0]), pZ(r.lp[1]) - 3, r.name, 'pl-name'), lbl(pX(r.lp[0]), pZ(r.lp[1]) + 12, nl(r.area, 1) + ' m²', 'pl-area')); }
+  }
+  /* overall outside dimensions (east and south side) */
+  if (op.dims) { const m = D.main, W = m[2] - m[0], H = m[3] - m[1], yy = pZ(Math.max(m[3], 14.8)) + 36, xx = pX(m[2]) + 40;
+    o.push(`<path class="pl-od" d="M${pX(m[0])} ${yy}H${pX(m[2])}M${pX(m[0])} ${yy - 5}V${yy + 5}M${pX(m[2])} ${yy - 5}V${yy + 5}M${xx} ${pZ(m[1])}V${pZ(m[3])}M${xx - 5} ${pZ(m[1])}H${xx + 5}M${xx - 5} ${pZ(m[3])}H${xx + 5}"/>`, lbl((pX(m[0]) + pX(m[2])) / 2, yy - 7, 'buitenmaat ' + nl(W) + ' m', 'pl-od-t'), lbl(xx + 14, (pZ(m[1]) + pZ(m[3])) / 2, 'buitenmaat ' + nl(H) + ' m', 'pl-od-t', 90)); }
+  /* measure overlay */
+  const M = PS.A, hv = PS.hover;
+  if (PS.measure) {
+    if (hv) o.push(`<circle class="pl-snap${hv.kind === 'free' ? ' free' : ''}" cx="${pX(hv.x)}" cy="${pZ(hv.z)}" r="5.5"/>`);
+    if (M) { const B = PS.B || (hv && !PS.B ? mTarget(M, hv) : null); o.push(`<circle class="pl-pt" cx="${pX(M.x)}" cy="${pZ(M.z)}" r="4"/>`); if (B) { o.push(`<line class="pl-mline" x1="${pX(M.x)}" y1="${pZ(M.z)}" x2="${pX(B.x)}" y2="${pZ(B.z)}"/><circle class="pl-pt" cx="${pX(B.x)}" cy="${pZ(B.z)}" r="4"/>`); const d = Math.hypot(B.x - M.x, B.z - M.z); if (d > 0.005) o.push(lbl((pX(M.x) + pX(B.x)) / 2, (pZ(M.z) + pZ(B.z)) / 2 - 9, nl(d) + ' m', 'pl-mt')); } }
+  }
+  svg.innerHTML = o.join('');
+}
+/* snapping: corners, then wall faces; two face points on parallel faces give the perpendicular distance */
+function planSnap(mx, mz) {
+  const D = planData(PS.level), tol = 12 / PS.s; let best = null, bd = tol;
+  const consider = (kind, x, z, e) => { const d = Math.hypot(x - mx, z - mz); if (d < bd) { bd = d; best = { kind, x, z, e }; } };
+  for (const r of D.regs) for (const e of r.edges) { consider('corner', e.p[0], e.p[1], e); }
+  if (best) return best;
+  bd = tol;
+  for (const r of D.regs) for (const e of r.edges) {
+    const t = Math.max(0, Math.min(e.len, (mx - e.p[0]) * e.dx + (mz - e.p[1]) * e.dz)), x = e.p[0] + e.dx * t, z = e.p[1] + e.dz * t;
+    consider('face', x, z, e);
+  }
+  return best || { kind: 'free', x: mx, z: mz };
+}
+function mTarget(A, hv) {
+  if (A.kind === 'face' && hv.kind === 'face' && A.e && hv.e && Math.abs(A.e.dx * hv.e.dx + A.e.dz * hv.e.dz) > 0.99) {
+    if (Math.abs(A.e.dx) > 0.5) return { ...hv, x: A.x, z: hv.z };      /* horizontal faces: measure straight across */
+    return { ...hv, x: hv.x, z: A.z };
+  }
+  return hv;
+}
+function planMeasureOut() {
+  const el = gP('plMeasOut'); if (!PS.measure) { el.innerHTML = '<span>Zet <b>Meten</b> aan en klik twee punten op een muur of hoek.</span>'; return; }
+  if (PS.A && PS.B) { const dx = Math.abs(PS.B.x - PS.A.x), dz = Math.abs(PS.B.z - PS.A.z), d = Math.hypot(dx, dz); el.innerHTML = `<b class="big">${nl(d)} m</b><span>horizontaal ${nl(dx)} · verticaal ${nl(dz)}</span>`; }
+  else if (PS.A) el.innerHTML = '<span>Klik het tweede punt.</span>'; else el.innerHTML = '<span>Klik het eerste punt. Punten klikken vast op hoeken en muurvlakken; twee tegenover elkaar liggende muren geven de afstand dwars door de kamer.</span>';
+}
+function planInfo(txt) { const el = gP('plInfo'); el.hidden = !txt; el.innerHTML = txt || ''; }
+function planSelect(id) {
+  PS.sel = id; const D = planData(PS.level), r = D.regs.find(q => q.id === id);
+  document.querySelectorAll('#plList tr[data-id]').forEach(tr => tr.classList.toggle('on', tr.dataset.id === id));
+  if (!r) { planInfo(''); planDraw(); return; }
+  const rows = r.edges.filter(e => !e.hole && e.len > 0.12).map(e => `<tr><td>${SIDE(e)}</td><td>${nl(e.len)} m</td></tr>`).join('');
+  planInfo(`<b>${esc(r.name)}</b><span class="m">${nl(r.area, 2)} m² vloer${PS.level ? ` · ${nl(r.area15, 2)} m² met ≥ 1,50 m hoogte` : ''}</span><table>${rows}</table>`);
+  planDraw();
+}
+function planList() {
+  const D = planData(PS.level), L = gP('plList'), ord = D.regs.slice().sort((a, b) => a.bbox[1] - b.bbox[1] || a.bbox[0] - b.bbox[0]);
+  const row = r => { const w = r.bbox[2] - r.bbox[0], d = r.bbox[3] - r.bbox[1]; return `<tr data-id="${r.id}"><td>${esc(r.name)}</td><td class="n">${nl(w)} × ${nl(d)}${r.rect ? '' : '*'}</td><td class="n">${nl(r.area, 1)}</td>${PS.level ? `<td class="n">${nl(r.area15, 1)}</td>` : ''}</tr>`; };
+  const shed = r => !PS.level && r.name === 'Tuinberging', annex = r => !PS.level && !shed(r) && (r.bbox[0] < -0.2 || r.bbox[1] < -0.2), A = ord.filter(annex), S2 = ord.filter(shed), Hh = ord.filter(r => !annex(r) && !shed(r)), sum = (L, k) => L.reduce((t, r) => t + r[k], 0);
+  const tf = (t, L) => `<tr class="tot"><td>${t}</td><td></td><td class="n">${nl(sum(L, 'area'), 1)}</td>${PS.level ? `<td class="n">${nl(sum(L, 'area15'), 1)}</td>` : ''}</tr>`;
+  const cols = PS.level ? 4 : 3;
+  let rows = Hh.map(row).join('') + tf(PS.level ? 'Totaal vloer' : 'Totaal hoofdhuis', Hh);
+  if (A.length) rows += `<tr><td colspan="${cols}" class="grp">Aanbouw</td></tr>` + A.map(row).join('') + tf('Totaal aanbouw', A);
+  if (S2.length) rows += `<tr><td colspan="${cols}" class="grp">Losse schuur (15 cm van het huis)</td></tr>` + S2.map(row).join('');
+  L.innerHTML = `<table><thead><tr><th>Ruimte</th><th class="n">br × di (m)</th><th class="n">m²</th>${PS.level ? '<th class="n">≥1,5 m</th>' : ''}</tr></thead><tbody>${rows}</tbody></table><p class="note">* geen rechthoek: grootste breedte × diepte. Klik een ruimte voor alle wandlengtes.${PS.level ? ' De kolom ≥1,5 m telt alleen de vloer waar de hoogte onder het schuine dak minstens 1,50 m is (geschat uit het model).' : ''}</p>`;
+  L.querySelectorAll('tr[data-id]').forEach(tr => tr.addEventListener('click', () => { const r = D.regs.find(q => q.id === tr.dataset.id); planSelect(r.id); planFit(r.bbox, 110); PS.moved = true; planDraw(); }));
+}
+function planSetLevel(l) {
+  PS.level = l; PS.A = PS.B = null; PS.sel = null; planInfo('');
+  document.querySelectorAll('#plLevel button').forEach(b => b.classList.toggle('on', +b.dataset.l === l));
+  document.querySelectorAll('.pl-up').forEach(e => e.hidden = !l);
+  planList(); planMeasureOut(); planFit(planData(l).bbox); PS.moved = false; planDraw();
+}
+function planResize() { const v = gP('planView'), r = v.getBoundingClientRect(); if (!r.width) return; PS.w = r.width; PS.h = r.height; const sv = gP('planSvg'); sv.setAttribute('width', PS.w); sv.setAttribute('height', PS.h); if (!PS.moved) planFit(planData(PS.level).bbox); planDraw(); }
+function planMode(m) {
+  const el = gP('plan'); if (!el) return; el.hidden = m !== 'plan';
+  if (m === 'plan') { planResize(); if (!PS.listed) { PS.listed = true; planSetLevel(PS.level); } }
+}
+function planZoom(f, cx = PS.w / 2, cz = PS.h / 2) { const [mx, mz] = toM(cx, cz); PS.s = Math.max(8, Math.min(400, PS.s * f)); PS.ox = cx - mx * PS.s; PS.oz = cz - mz * PS.s; PS.moved = true; planDraw(); }
+function initPlan() {
+  const v = gP('planView'), sv = gP('planSvg'), ptr = new Map(); let drag = null, pinch = null;
+  document.querySelectorAll('#plLevel button').forEach(b => b.addEventListener('click', () => planSetLevel(+b.dataset.l)));
+  for (const k of ['dims', 'open', 'names', 'grid', 'roof']) gP('o_' + k).addEventListener('change', e => { PS.opt[k] = e.target.checked; planDraw(); });
+  gP('plMeasure').addEventListener('click', () => { PS.measure = !PS.measure; PS.A = PS.B = null; PS.hover = null; gP('plMeasure').classList.toggle('on', PS.measure); v.classList.toggle('meas', PS.measure); planMeasureOut(); planDraw(); });
+  gP('plIn').addEventListener('click', () => planZoom(1.25)); gP('plOut').addEventListener('click', () => planZoom(0.8));
+  gP('plFit').addEventListener('click', () => { planFit(planData(PS.level).bbox); PS.moved = false; planDraw(); });
+  gP('plToggle').addEventListener('click', () => { gP('plan').classList.toggle('collapsed'); setTimeout(planResize, 30); });
+  const pos = e => { const r = v.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  v.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = pos(e); planZoom(Math.exp(-e.deltaY * 0.0015), x, y); }, { passive: false });
+  v.addEventListener('pointerdown', e => { if (e.target.closest('.pl-zoom,#plInfo')) return; v.setPointerCapture(e.pointerId); ptr.set(e.pointerId, pos(e)); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: PS.ox, oz: PS.oz, moved: false }; if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: PS.s }; drag = null; } });
+  v.addEventListener('pointermove', e => {
+    if (ptr.has(e.pointerId)) ptr.set(e.pointerId, pos(e));
+    if (pinch && ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); planZoom(pinch.s * d / pinch.d / PS.s, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return; }
+    if (drag && drag.id === e.pointerId) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 4) drag.moved = true; if (drag.moved) { PS.ox = drag.ox + dx; PS.oz = drag.oz + dy; PS.moved = true; planDraw(); return; } }
+    if (PS.measure && e.pointerType !== 'touch') { const [x, y] = pos(e), [mx, mz] = toM(x, y); PS.hover = planSnap(mx, mz); planDraw(); }
+  });
+  const end = e => {
+    ptr.delete(e.pointerId); if (ptr.size < 2) pinch = null;
+    if (drag && drag.id === e.pointerId && !drag.moved && e.type === 'pointerup') {
+      const [x, y] = pos(e), [mx, mz] = toM(x, y);
+      if (PS.measure) { const sn = planSnap(mx, mz); if (PS.A && PS.B) { PS.A = PS.B = null; } if (!PS.A) PS.A = sn; else PS.B = mTarget(PS.A, sn); PS.hover = null; planMeasureOut(); planDraw(); }
+      else { const hit = PS.ops.find(q => mx >= q.x0 - 0.05 && mx <= q.x1 + 0.05 && mz >= q.z0 - 0.05 && mz <= q.z1 + 0.05);
+        if (hit) { const q = hit.q; PS.sel = null; planInfo(`<b>${hit.kind}</b><span class="m">breed ${nl(q.w)} m${q.win ? ` · borstwering ${nl(q.sill)} m · hoogte ${nl(q.h)} m` : ` · hoogte ${nl(q.h)} m`}</span>`); planDraw(); }
+        else { const r = planData(PS.level).regs.find(q => inPoly(q.poly, mx, mz)); planSelect(r ? r.id : null); } }
+    }
+    if (drag && drag.id === e.pointerId) drag = null;
+  };
+  v.addEventListener('pointerup', end); v.addEventListener('pointercancel', end);
+  addEventListener('resize', planResize);
+  addEventListener('keydown', e => { if (S.mode === 'plan' && e.key === 'Escape') { PS.A = PS.B = null; PS.sel = null; planInfo(''); planMeasureOut(); planDraw(); } });
+}
+function inPoly(polys, x, z) { let c = false; for (const P of polys) for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+
+</script>
